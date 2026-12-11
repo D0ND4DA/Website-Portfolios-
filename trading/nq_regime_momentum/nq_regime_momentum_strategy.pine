@@ -1,0 +1,953 @@
+//@version=6
+// =============================================================================
+//  NQ / MNQ REGIME + MOMENTUM SYSTEM  —  STRATEGY (backtest version)
+//  Same logic as nq_regime_momentum_indicator.pine: the block between the
+//  SHARED-CORE markers is identical in both files. Only the broker engine
+//  (strategy.* orders instead of the virtual engine) differs.
+//
+//  Commission and slippage are set in strategy() below and can be changed
+//  in Settings > Properties. Defaults: $0.85 per contract per side (MNQ,
+//  all-in retail ballpark; use ~$2.25-2.80 for NQ) and 1 tick of slippage.
+//  NON-REPAINTING: see the indicator header. Orders are placed only on
+//  confirmed bars and fill at the next bar's open (process_orders_on_close
+//  = false), stops and targets are strategy.exit() orders.
+// =============================================================================
+strategy("NQ Regime Momentum Strategy (5m regime / 15s execution)", shorttitle = "NQ-RM-S", overlay = true, pyramiding = 0, initial_capital = 50000, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.cash_per_contract, commission_value = 0.85, slippage = 1, calc_on_every_tick = false, process_orders_on_close = false, margin_long = 0, margin_short = 0, max_bars_back = 500)
+
+// >>> SHARED-CORE-BEGIN  (identical in the indicator and the strategy)
+
+// ─── Constants ───────────────────────────────────────────────────────────────
+// Regime codes used by every module
+const int R_WARM = 0   // not enough data yet
+const int R_TU   = 1   // TREND_UP
+const int R_TD   = 2   // TREND_DOWN
+const int R_MR   = 3   // MEAN_REVERT
+const int R_CH   = 4   // HIGH_VOL_CHOP
+
+// Setup types
+const int S_TREND = 1  // trend-continuation setup
+const int S_FADE  = 2  // VWAP-band fade setup
+
+// Option strings
+const string OF_LTF  = "Lower-TF up/down volume"
+const string OF_CLV  = "Close-location value (CLV)"
+const string CH_NONE = "No new trades"
+const string CH_RED  = "Allow fades at reduced size"
+const string INST_NQ  = "NQ ($20/pt)"
+const string INST_MNQ = "MNQ ($2/pt)"
+
+// Input groups
+const string G_TF   = "1 · Timeframes"
+const string G_SESS = "2 · Session & news blackouts (Module 1)"
+const string G_TOD  = "3 · Time-of-day vol profile (Module 1)"
+const string G_VR   = "4a · Variance ratio (Module 2)"
+const string G_ER   = "4b · Efficiency ratio (Module 2)"
+const string G_SP   = "4c · Spectral trend ratio (Module 2)"
+const string G_VOL  = "4d · Volatility regime (Module 2)"
+const string G_CU   = "4e · CUSUM change-point (Module 2)"
+const string G_SC   = "4f · Regime scoring & hysteresis (Module 2)"
+const string G_KAL  = "5a · Kalman local linear trend (Module 3)"
+const string G_MOM  = "5b · TSMOM / VWAP / opening range (Module 3)"
+const string G_SET  = "6 · Setups (Module 4)"
+const string G_EXE  = "7 · Execution trigger (Module 5)"
+const string G_OF   = "8 · Order-flow confirmation (Module 5)"
+const string G_RISK = "9 · Risk & sizing (Module 6)"
+const string G_LIM  = "10 · Prop-account limits (Module 6)"
+const string G_VIS  = "11 · Visuals (Module 7)"
+
+// ─── Inputs: timeframes ──────────────────────────────────────────────────────
+i_tf = input.timeframe("5", "Analysis timeframe", group = G_TF, tooltip = "All regime and momentum modules run on this timeframe, using confirmed bars only. Must be >= the chart timeframe (the chart is meant to be 15S).")
+
+// ─── Inputs: Module 1, session & blackouts ──────────────────────────────────
+i_sess     = input.session("0930-1600", "Trading session (HHMM-HHMM)", group = G_SESS, tooltip = "Session used for the vol profile, VWAP anchor, opening range and entry window. Default: NQ RTH.")
+i_tz       = input.string("America/New_York", "Session timezone", group = G_SESS)
+i_skipMin  = input.int(5, "Skip first N minutes of session", minval = 0, maxval = 120, group = G_SESS)
+i_noNewMin = input.int(10, "No new entries in the last N minutes", minval = 0, maxval = 120, group = G_SESS)
+i_flatMin  = input.int(1, "Flatten N minutes before session end", minval = 0, maxval = 60, group = G_SESS, tooltip = "0 = flatten on the first bar outside the session.")
+i_bw1On    = input.bool(false, "", inline = "bw1", group = G_SESS)
+i_bw1      = input.session("0828-0840", "News blackout 1", inline = "bw1", group = G_SESS)
+i_bw2On    = input.bool(false, "", inline = "bw2", group = G_SESS)
+i_bw2      = input.session("0958-1005", "News blackout 2", inline = "bw2", group = G_SESS)
+i_bw3On    = input.bool(false, "", inline = "bw3", group = G_SESS)
+i_bw3      = input.session("1355-1410", "News blackout 3", inline = "bw3", group = G_SESS)
+
+// ─── Inputs: Module 1, time-of-day vol profile ──────────────────────────────
+i_todSess = input.int(20, "Profile lookback (sessions)", minval = 2, maxval = 60, group = G_TOD, tooltip = "For each 5m slot of the session: mean |log return| over the last N sessions.")
+i_todMin  = input.int(5, "Min sessions before a slot's profile is used", minval = 1, maxval = 60, group = G_TOD, tooltip = "Until a slot has this many sessions, the all-slot mean |return| is used instead.")
+i_rClip   = input.float(8.0, "Clip |r_norm| at", minval = 1.0, step = 0.5, group = G_TOD, tooltip = "Winsorizes normalized returns so a single shock bar cannot dominate the regime statistics.")
+
+// ─── Inputs: Module 2, regime detectors ─────────────────────────────────────
+i_vrWin = input.int(60, "VR window (bars)", minval = 20, maxval = 240, group = G_VR)
+i_vrQ   = input.int(4, "VR aggregation q", minval = 2, maxval = 16, group = G_VR)
+
+i_erLen = input.int(20, "Efficiency ratio length", minval = 5, maxval = 200, group = G_ER)
+
+i_spN    = input.int(64, "Spectral window N (bars)", minval = 16, maxval = 128, group = G_SP, tooltip = "Direct DFT over N bars of r_norm with a Hann window. Cost ~ N x (bins used) per 5m bar.")
+i_spLow  = input.int(16, "Low band: periods >= (bars)", minval = 4, maxval = 64, group = G_SP)
+i_spHigh = input.int(4, "High band: periods <= (bars)", minval = 2, maxval = 16, group = G_SP)
+
+i_rvS      = input.int(10, "Short realized-vol length", minval = 3, maxval = 60, group = G_VOL)
+i_rvL      = input.int(60, "Long realized-vol length", minval = 10, maxval = 240, group = G_VOL)
+i_pctSess  = input.int(20, "Vol percentile lookback (sessions)", minval = 1, maxval = 30, group = G_VOL)
+i_volRatHi = input.float(1.5, "High-vol: short/long ratio >", minval = 1.0, step = 0.05, group = G_VOL)
+i_volPctHi = input.float(80.0, "High-vol: percentile >", minval = 50.0, maxval = 100.0, step = 1.0, group = G_VOL)
+
+i_cuK = input.float(0.5, "CUSUM drift k (r_norm units)", minval = 0.0, step = 0.05, group = G_CU)
+i_cuH = input.float(5.0, "CUSUM threshold h (r_norm units)", minval = 0.5, step = 0.25, group = G_CU)
+
+// ─── Inputs: Module 2, scoring & hysteresis ─────────────────────────────────
+i_wVR     = input.float(1.0, "Weight: variance ratio", minval = 0.0, step = 0.1, group = G_SC)
+i_wER     = input.float(1.0, "Weight: efficiency ratio", minval = 0.0, step = 0.1, group = G_SC)
+i_wSP     = input.float(1.0, "Weight: spectral ratio", minval = 0.0, step = 0.1, group = G_SC)
+i_vrScale = input.float(0.5, "VR scale: score = (VR-1)/scale", minval = 0.05, step = 0.05, group = G_SC)
+i_erMid   = input.float(0.30, "ER midpoint", minval = 0.0, maxval = 1.0, step = 0.01, group = G_SC)
+i_erScale = input.float(0.20, "ER scale: score = (ER-mid)/scale", minval = 0.01, step = 0.01, group = G_SC)
+i_spScale = input.float(1.5, "Spectral scale: score = ln(ratio)/scale", minval = 0.1, step = 0.1, group = G_SC)
+i_trendTh = input.float(0.25, "Trend if score >=", minval = -1.0, maxval = 1.0, step = 0.05, group = G_SC)
+i_mrTh    = input.float(-0.10, "Mean-revert if score <=", minval = -1.0, maxval = 1.0, step = 0.05, group = G_SC)
+i_confirm = input.int(3, "Bars a new state must persist", minval = 1, maxval = 20, group = G_SC, tooltip = "Hysteresis: a candidate state must repeat on this many confirmed 5m bars. A CUSUM trigger resets the count.")
+
+// ─── Inputs: Module 3, momentum ─────────────────────────────────────────────
+i_kR    = input.float(1.0, "Measurement noise R (x ATR^2)", minval = 0.001, step = 0.1, group = G_KAL)
+i_kQL   = input.float(0.05, "Process noise, level (x ATR^2)", minval = 0.0, step = 0.01, group = G_KAL)
+i_kQS   = input.float(0.002, "Process noise, slope (x ATR^2)", minval = 0.00001, step = 0.001, group = G_KAL)
+i_kZLen = input.int(60, "Slope z-score lookback (bars)", minval = 10, maxval = 500, group = G_KAL)
+
+i_tsN      = input.int(12, "TSMOM lookback N (bars)", minval = 2, maxval = 120, group = G_MOM)
+i_vwSlopeN = input.int(3, "VWAP slope lookback (bars)", minval = 1, maxval = 24, group = G_MOM)
+i_orMin    = input.int(15, "Opening range (minutes)", minval = 1, maxval = 120, group = G_MOM)
+
+// ─── Inputs: Module 4, setups ───────────────────────────────────────────────
+i_slopeZTh   = input.float(1.0, "Trend: Kalman slope z >", minval = 0.0, step = 0.1, group = G_SET)
+i_mrBand     = input.float(2.0, "Fade: VWAP band (sigma)", minval = 0.5, step = 0.25, group = G_SET)
+i_expire     = input.int(3, "Setup expires after N 5m bars", minval = 1, maxval = 24, group = G_SET)
+i_cancelChg  = input.bool(true, "Cancel armed setup on regime change", group = G_SET)
+i_chopMode   = input.string(CH_NONE, "HIGH_VOL_CHOP behaviour", options = [CH_NONE, CH_RED], group = G_SET)
+i_chopMult   = input.float(0.5, "Chop size multiplier", minval = 0.1, maxval = 1.0, step = 0.05, group = G_SET)
+
+// ─── Inputs: Module 5, execution ────────────────────────────────────────────
+i_emaLen      = input.int(20, "15s fast EMA length", minval = 2, maxval = 200, group = G_EXE)
+i_usePullback = input.bool(true, "Trend trigger: pullback to fast EMA", group = G_EXE)
+i_useReclaim  = input.bool(true, "Trend trigger: VWAP reclaim", group = G_EXE)
+i_minRR       = input.float(1.0, "Fade: min reward/risk to VWAP", minval = 0.1, step = 0.1, group = G_EXE)
+
+i_ofMethod = input.string(OF_LTF, "Order-flow method", options = [OF_LTF, OF_CLV], group = G_OF, tooltip = "Lower-TF: sums volume x sign(close-open) of each intrabar (falls back to CLV on bars where no intrabar data is returned). CLV: volume x close-location value of the 15s bar.")
+i_ofLtf    = input.timeframe("1S", "Lower timeframe for order flow", group = G_OF)
+i_ofLen    = input.int(4, "Delta sum length (chart bars)", minval = 1, maxval = 40, group = G_OF)
+i_reqOF    = input.bool(true, "Require delta in the trade direction", group = G_OF)
+
+// ─── Inputs: Module 6, risk ─────────────────────────────────────────────────
+i_inst      = input.string(INST_MNQ, "Instrument point value", options = [INST_MNQ, INST_NQ], group = G_RISK)
+i_atrLen    = input.int(14, "5m ATR length", minval = 2, maxval = 100, group = G_RISK)
+i_stopMult  = input.float(1.5, "Stop = x 5m ATR", minval = 0.25, step = 0.25, group = G_RISK)
+i_tgtR      = input.float(2.0, "Trend target (R multiple)", minval = 0.5, step = 0.25, group = G_RISK)
+i_useTrail  = input.bool(true, "Trailing stop after activation", group = G_RISK)
+i_trailAct  = input.float(1.0, "Trail activates at +R", minval = 0.25, step = 0.25, group = G_RISK)
+i_trailMult = input.float(1.0, "Trail distance (x 5m ATR)", minval = 0.25, step = 0.25, group = G_RISK)
+i_risk      = input.float(200.0, "Risk per trade ($)", minval = 1.0, step = 10.0, group = G_RISK)
+i_maxC      = input.int(10, "Max contracts", minval = 1, maxval = 100, group = G_RISK)
+
+// ─── Inputs: Module 6, limits ───────────────────────────────────────────────
+i_dayLoss   = input.float(500.0, "Daily loss limit ($, realized + open)", minval = 1.0, step = 50.0, group = G_LIM)
+i_maxTrades = input.int(4, "Max trades per day", minval = 1, maxval = 50, group = G_LIM)
+i_maxDD     = input.float(2000.0, "Trailing max drawdown ($)", minval = 1.0, step = 100.0, group = G_LIM, tooltip = "Distance from the closed-equity high-water mark to the account's failure level.")
+i_ddBuf     = input.float(500.0, "Trailing-drawdown buffer ($)", minval = 0.0, step = 50.0, group = G_LIM, tooltip = "Stop trading once equity is within this many dollars of the trailing-drawdown floor.")
+i_fitRoom   = input.bool(true, "Shrink size to fit remaining daily / DD room", group = G_LIM)
+i_flatLimit = input.bool(true, "Flatten when the daily loss or DD buffer is hit", group = G_LIM)
+
+// ─── Inputs: Module 7, visuals ──────────────────────────────────────────────
+i_showBg    = input.bool(true, "Tint background by regime", group = G_VIS)
+i_showDash  = input.bool(true, "Show dashboard", group = G_VIS)
+i_showLeg   = input.bool(true, "Show regime legend", group = G_VIS)
+i_showKal   = input.bool(true, "Plot Kalman level", group = G_VIS)
+i_showVwap  = input.bool(true, "Plot VWAP and bands", group = G_VIS)
+i_showOR    = input.bool(true, "Plot opening range", group = G_VIS)
+i_showMarks = input.bool(true, "Plot setup / trigger / exit markers", group = G_VIS)
+
+// >>> SHARED-CORE-PAUSE  (file-specific inputs follow)
+
+// ─── Inputs: strategy-only backtest window ──────────────────────────────────
+const string G_BT  = "12 · Backtest window (strategy only)"
+const string M_ALL = "All dates in window"
+const string M_IS  = "In-sample only (before split)"
+const string M_OOS = "Out-of-sample only (from split)"
+i_btStart = input.time(timestamp("01 Jan 2024 00:00 -0500"), "Window start", group = G_BT)
+i_btEnd   = input.time(timestamp("01 Jan 2099 00:00 -0500"), "Window end", group = G_BT)
+i_btSplit = input.time(timestamp("01 Jul 2025 00:00 -0400"), "In-sample / out-of-sample split", group = G_BT)
+i_btMode  = input.string(M_ALL, "Sample to trade", options = [M_ALL, M_IS, M_OOS], group = G_BT, tooltip = "Tune on in-sample, then switch to out-of-sample without changing any other input. See the README section on walk-forward testing.")
+
+// >>> SHARED-CORE-RESUME
+
+// ─── Derived constants (computed once) ──────────────────────────────────────
+// Session start/end in minutes after midnight, parsed from "HHMM-HHMM"
+sessStart = int(str.tonumber(str.substring(i_sess, 0, 2))) * 60 + int(str.tonumber(str.substring(i_sess, 2, 4)))
+sessEnd   = int(str.tonumber(str.substring(i_sess, 5, 7))) * 60 + int(str.tonumber(str.substring(i_sess, 7, 9)))
+// Session length in minutes (a full day if start == end)
+sessLenRaw = (sessEnd - sessStart + 1440) % 1440
+sessLen    = sessLenRaw == 0 ? 1440 : sessLenRaw
+// Analysis bar length in minutes
+anaMin = math.max(1, int(timeframe.in_seconds(i_tf) / 60))
+// Number of analysis-bar slots in one session (size of the time-of-day profile)
+nSlots = math.max(1, int(math.ceil(sessLen * 1.0 / anaMin)))
+// Longest r_norm history any regime module needs
+maxNeed = math.max(i_vrWin, i_erLen, i_spN, i_rvL, i_tsN)
+// Dollar value of one index point for the selected contract
+pv = i_inst == INST_NQ ? 20.0 : 2.0
+// Minimum price increment
+tick = syminfo.mintick
+
+// =============================================================================
+//  HELPER FUNCTIONS (pure: no history references, safe to call conditionally)
+// =============================================================================
+
+// Append v to a rolling array and drop the oldest element past maxLen.
+f_push(array<float> a, float v, int maxLen) =>
+    a.push(v)
+    if a.size() > maxLen
+        a.shift()
+    a.size()
+
+// Clamp to [-1, 1]; na counts as 0 (neutral vote).
+f_clamp(float x) =>
+    math.max(-1.0, math.min(1.0, nz(x)))
+
+// Sum of the newest n elements.
+f_sumLast(array<float> a, int n) =>
+    int sz = a.size()
+    int m  = math.min(n, sz)
+    float s = 0.0
+    if m > 0
+        for i = sz - m to sz - 1
+            s += a.get(i)
+    s
+
+// Sample standard deviation of the newest n elements.
+f_sdLast(array<float> a, int n) =>
+    int sz = a.size()
+    int m  = math.min(n, sz)
+    float res = na
+    if m > 1
+        float mu = 0.0
+        for i = sz - m to sz - 1
+            mu += a.get(i)
+        mu /= m
+        float ss = 0.0
+        for i = sz - m to sz - 1
+            float d = a.get(i) - mu
+            ss += d * d
+        res := math.sqrt(ss / (m - 1))
+    res
+
+// Root-mean-square of every element (zero-mean dispersion).
+f_rms(array<float> a) =>
+    int sz = a.size()
+    float res = na
+    if sz > 0
+        float ss = 0.0
+        for i = 0 to sz - 1
+            float v = a.get(i)
+            ss += v * v
+        res := math.sqrt(ss / sz)
+    res
+
+// Module 2a. Lo-MacKinlay variance ratio on the newest W returns with
+// overlapping q-sums: VR = Var(q-sum) / (q * Var(1-bar)). VR > 1 trending.
+f_varRatio(array<float> a, int W, int q) =>
+    int sz = a.size()
+    int st = sz - W
+    // mean and variance of single-bar returns
+    float mu = 0.0
+    for i = st to sz - 1
+        mu += a.get(i)
+    mu /= W
+    float v1 = 0.0
+    for i = st to sz - 1
+        float d = a.get(i) - mu
+        v1 += d * d
+    v1 /= (W - 1)
+    // variance of overlapping q-bar sums around q * mu, rolled with a running sum
+    int nq = W - q + 1
+    float qs = 0.0
+    for i = st to st + q - 1
+        qs += a.get(i)
+    float vq = 0.0
+    for j = 0 to nq - 1
+        if j > 0
+            qs += a.get(st + j + q - 1) - a.get(st + j - 1)
+        float d = qs - q * mu
+        vq += d * d
+    vq /= (nq - 1)
+    v1 > 0 ? vq / (q * v1) : na
+
+// Module 2b. Kaufman efficiency ratio on returns: |net move| / path length.
+f_effRatio(array<float> a, int n) =>
+    int sz = a.size()
+    float net  = 0.0
+    float path = 0.0
+    for i = sz - n to sz - 1
+        float v = a.get(i)
+        net  += v
+        path += math.abs(v)
+    path > 0 ? math.abs(net) / path : na
+
+// Module 2c. Spectral trend ratio. Direct DFT of the newest N returns,
+// demeaned and Hann-windowed. Only bins in the two bands are computed:
+//   low band  k = 1 .. floor(N / lowPeriod)      (periods >= lowPeriod)
+//   high band k = ceil(N / highPeriod) .. N/2    (periods <= highPeriod)
+// Returns mean power per low bin / mean power per high bin (white noise ~ 1).
+// Trig tables are precomputed (index (k*n) mod N), so no sin/cos in the loop.
+f_spectral(array<float> a, array<float> hann, array<float> cosT, array<float> sinT, int N, int lowP, int highP) =>
+    int sz = a.size()
+    int st = sz - N
+    float mu = 0.0
+    for i = 0 to N - 1
+        mu += a.get(st + i)
+    mu /= N
+    // windowed, demeaned samples
+    array<float> x = array.new<float>(N, 0.0)
+    for i = 0 to N - 1
+        x.set(i, (a.get(st + i) - mu) * hann.get(i))
+    int kLo  = math.max(1, int(math.floor(N * 1.0 / lowP)))
+    int kHi  = int(math.ceil(N * 1.0 / highP))
+    int kMax = int(math.floor(N * 0.5))
+    float pLo = 0.0
+    float pHi = 0.0
+    int nLo = 0
+    int nHi = 0
+    for k = 1 to kMax
+        if k <= kLo or k >= kHi
+            float re = 0.0
+            float im = 0.0
+            for n = 0 to N - 1
+                int idx = (k * n) % N
+                float xv = x.get(n)
+                re += xv * cosT.get(idx)
+                im -= xv * sinT.get(idx)
+            float pw = re * re + im * im
+            if k <= kLo
+                pLo += pw
+                nLo += 1
+            else
+                pHi += pw
+                nHi += 1
+    (nLo > 0 and nHi > 0 and pHi > 0) ? (pLo / nLo) / (pHi / nHi) : na
+
+// Module 2d. Percentile rank of v within array a (v is already inside a).
+f_pctRank(array<float> a, float v) =>
+    int sz = a.size()
+    float res = na
+    if sz > 1
+        int below = 0
+        for i = 0 to sz - 1
+            if a.get(i) < v
+                below += 1
+        res := 100.0 * below / (sz - 1)
+    res
+
+// Regime name / colour lookups.
+f_regName(int s) =>
+    switch s
+        R_TU => "TREND_UP"
+        R_TD => "TREND_DOWN"
+        R_MR => "MEAN_REVERT"
+        R_CH => "HIGH_VOL_CHOP"
+        => "WARMUP"
+
+f_regColor(int s) =>
+    switch s
+        R_TU => color.new(color.teal, 0)
+        R_TD => color.new(color.red, 0)
+        R_MR => color.new(color.blue, 0)
+        R_CH => color.new(color.orange, 0)
+        => color.new(color.gray, 0)
+
+// =============================================================================
+//  STATEFUL FUNCTIONS (use history / var: always called at top level)
+// =============================================================================
+
+// Session info for the current context's bars:
+//   inS    — bar opens inside the session
+//   mSince — minutes from session open to bar open (-1 outside the session)
+//   first  — first bar of a session (handles RTH-only data, where the bar
+//            before the open is yesterday's last session bar)
+f_sessInfo() =>
+    bool inS = not na(time(timeframe.period, i_sess, i_tz))
+    int mNow = hour(time, i_tz) * 60 + minute(time, i_tz)
+    int mSince = inS ? (mNow - sessStart + 1440) % 1440 : -1
+    int prev = nz(mSince[1], -1)
+    bool first = inS and (prev < 0 or mSince <= prev)
+    [inS, mSince, first]
+
+// Session-anchored VWAP with volume-weighted standard deviation.
+// Accumulates only on session bars, resets on the first session bar, and
+// holds its last value outside the session.
+f_vwap(bool inS, bool first, float src, float vol) =>
+    var float sPV  = 0.0
+    var float sV   = 0.0
+    var float sPV2 = 0.0
+    if first
+        sPV  := 0.0
+        sV   := 0.0
+        sPV2 := 0.0
+    float v = nz(vol)
+    if inS and v > 0
+        sPV  += src * v
+        sV   += v
+        sPV2 += src * src * v
+    float vw = sV > 0 ? sPV / sV : na
+    float sd = sV > 0 ? math.sqrt(math.max(0.0, sPV2 / sV - vw * vw)) : na
+    [vw, sd]
+
+// =============================================================================
+//  MODULES 1-3 ON THE ANALYSIS TIMEFRAME
+//  This function is evaluated inside request.security() on 5m bars. Each
+//  returned value is `x[1]`: the value at the close of the previous, finished
+//  5m bar. With lookahead_on this is the standard non-repainting pattern.
+//  Only session bars update the statistics; other bars hold the last values.
+// =============================================================================
+f_analysis() =>
+    // ── Module 1: session clock on the analysis timeframe ──
+    [inS, mSince, isFirst] = f_sessInfo()
+
+    // ── Precomputed tables (built once): Hann window and DFT trig tables ──
+    var array<float> hann = array.new<float>()
+    var array<float> cosT = array.new<float>()
+    var array<float> sinT = array.new<float>()
+    if hann.size() == 0
+        for n = 0 to i_spN - 1
+            hann.push(0.5 * (1.0 - math.cos(2.0 * math.pi * n / (i_spN - 1))))
+            cosT.push(math.cos(2.0 * math.pi * n / i_spN))
+            sinT.push(math.sin(2.0 * math.pi * n / i_spN))
+
+    // ── Module 1: time-of-day profile storage ──
+    // todVals is a flat [slot][session] ring buffer of |log return|,
+    // todSum / todCnt hold the running sum / count per slot (O(1) update),
+    // todPtr is each slot's ring write position.
+    var array<float> todVals = array.new<float>(nSlots * i_todSess, na)
+    var array<float> todSum  = array.new<float>(nSlots, 0.0)
+    var array<int>   todCnt  = array.new<int>(nSlots, 0)
+    var array<int>   todPtr  = array.new<int>(nSlots, 0)
+    var float gSum = 0.0      // all-slot sum of |r| (fallback normaliser)
+    var int   gCnt = 0
+    var int   profN = 0       // sessions stored in the current slot (diagnostic)
+
+    // ── Rolling buffers (session bars only, newest at the end) ──
+    var array<float> rBuf  = array.new<float>()   // r_norm
+    var array<float> kzBuf = array.new<float>()   // Kalman slopes
+    var array<float> rvBuf = array.new<float>()   // short realized vol of r_norm
+    var array<float> vwBuf = array.new<float>()   // session VWAP history
+
+    // ── Persistent outputs ──
+    var float atr5    = na
+    var float vr      = na
+    var float er      = na
+    var float spr     = na
+    var float volRat  = na
+    var float volPct  = na
+    var float slopeZ  = na
+    var float tsmZ    = na
+    var float vwSlope = 0.0
+    var float tScore  = na
+    var float cuP     = 0.0
+    var float cuN     = 0.0
+    var bool  isReady = false
+
+    // ── Kalman state: level, slope and 2x2 covariance P ──
+    var float kL  = na
+    var float kS  = 0.0
+    var float p00 = 0.0
+    var float p01 = 0.0
+    var float p11 = 0.0
+
+    // ── Regime state machine ──
+    var int regime  = R_WARM
+    var int pend    = R_WARM
+    var int pendCnt = 0
+    var int barsIn  = 0
+
+    // ── Module 3: session VWAP on the analysis timeframe ──
+    [vw, vsd] = f_vwap(inS, isFirst, hlc3, volume)
+
+    // ── Module 3: opening range (first i_orMin minutes) ──
+    var float orH = na
+    var float orL = na
+    if isFirst
+        orH := na
+        orL := na
+    if inS and mSince < i_orMin
+        orH := na(orH) ? high : math.max(orH, high)
+        orL := na(orL) ? low : math.min(orL, low)
+    // OR is complete once this bar ends at/after the OR window
+    bool orDone = inS and mSince + anaMin >= i_orMin
+    // Breakout state of this bar's close: +1 above ORH, -1 below ORL, 0 inside
+    int orState = orDone and not na(orH) ? (close > orH ? 1 : close < orL ? -1 : 0) : 0
+
+    float rNorm   = na
+    bool  cuBreak = false
+
+    if inS
+        // ── Module 1: log return. The first session bar uses close/open so
+        //    the overnight gap is excluded from the statistics.
+        float rawR = isFirst ? math.log(close / open) : math.log(close / close[1])
+        float absR = math.abs(rawR)
+
+        // ── Module 1: time-of-day vol for this slot, read BEFORE adding this
+        //    bar, so a bar is never normalised by itself.
+        int slot = math.min(int(math.floor(mSince * 1.0 / anaMin)), nSlots - 1)
+        int cnt  = todCnt.get(slot)
+        float todVol = cnt >= i_todMin ? todSum.get(slot) / cnt : (gCnt > 0 ? gSum / gCnt : na)
+        if not na(todVol)
+            // r_norm = r / tod_vol, winsorised at +/- i_rClip
+            rNorm := math.max(-i_rClip, math.min(i_rClip, rawR / math.max(todVol, 1e-7)))
+
+        // update this slot's ring buffer (drop the oldest session's value)
+        int base = slot * i_todSess
+        int ptr  = todPtr.get(slot)
+        float old = todVals.get(base + ptr)
+        if na(old)
+            todCnt.set(slot, cnt + 1)
+        else
+            todSum.set(slot, todSum.get(slot) - old)
+        todVals.set(base + ptr, absR)
+        todSum.set(slot, todSum.get(slot) + absR)
+        todPtr.set(slot, (ptr + 1) % i_todSess)
+        profN := todCnt.get(slot)
+        gSum += absR
+        gCnt += 1
+
+        // ── Module 6 input: session-only Wilder ATR on the analysis TF.
+        //    The first session bar uses its own range (no overnight gap).
+        float tr = isFirst ? high - low : math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+        atr5 := na(atr5) ? tr : atr5 + (tr - atr5) / i_atrLen
+        float atrRef = math.max(atr5, tick)
+
+        // ── Module 3: Kalman filter, local linear trend.
+        //    State x = [level, slope], F = [[1,1],[0,1]], H = [1,0].
+        //    Noise variances scale with ATR^2 so the inputs are unit-free.
+        float Rm = i_kR * atrRef * atrRef
+        float qL = i_kQL * atrRef * atrRef
+        float qS = i_kQS * atrRef * atrRef
+        if na(kL)
+            // initialise on the first session bar: diffuse level, zero slope
+            kL  := close
+            kS  := 0.0
+            p00 := Rm * 10.0
+            p01 := 0.0
+            p11 := Rm
+        else
+            // predict: x' = F x,  P' = F P F^T + Q
+            float lp  = kL + kS
+            float a00 = p00 + 2.0 * p01 + p11 + qL
+            float a01 = p01 + p11
+            float a11 = p11 + qS
+            // update with the measurement z = close
+            float innov = close - lp
+            float sInn  = a00 + Rm
+            float k0 = a00 / sInn
+            float k1 = a01 / sInn
+            kL  := lp + k0 * innov
+            kS  := kS + k1 * innov
+            p00 := (1.0 - k0) * a00
+            p01 := (1.0 - k0) * a01
+            p11 := a11 - k1 * a01
+        // slope z-score: slope / RMS(slope over lookback), i.e. a zero-mean z
+        f_push(kzBuf, kS, i_kZLen)
+        float rms = f_rms(kzBuf)
+        slopeZ := rms > 0 ? kS / rms : 0.0
+
+        // ── Module 3: VWAP slope in ATRs per bar over i_vwSlopeN session bars
+        if not na(vw)
+            f_push(vwBuf, vw, i_vwSlopeN + 1)
+        vwSlope := mSince >= i_vwSlopeN * anaMin and vwBuf.size() > i_vwSlopeN ? (vw - vwBuf.get(0)) / (i_vwSlopeN * atrRef) : 0.0
+
+        if not na(rNorm)
+            int sz = f_push(rBuf, rNorm, maxNeed)
+
+            // ── Module 2e: two-sided CUSUM on r_norm.
+            //    S+ = max(0, S+ + r - k), S- = max(0, S- - r - k); break when
+            //    either exceeds h, then both reset.
+            cuP := math.max(0.0, cuP + rNorm - i_cuK)
+            cuN := math.max(0.0, cuN - rNorm - i_cuK)
+            if cuP > i_cuH or cuN > i_cuH
+                cuBreak := true
+                cuP := 0.0
+                cuN := 0.0
+
+            // ── Module 2a/b/c: VR, ER, spectral ratio when history allows
+            if sz >= i_vrWin
+                vr := f_varRatio(rBuf, i_vrWin, i_vrQ)
+            if sz >= i_erLen
+                er := f_effRatio(rBuf, i_erLen)
+            if sz >= i_spN
+                spr := f_spectral(rBuf, hann, cosT, sinT, i_spN, i_spLow, i_spHigh)
+
+            // ── Module 2d + 3: realized vol ratio, vol percentile, TSMOM z
+            if sz >= i_rvL
+                float sdS = f_sdLast(rBuf, i_rvS)
+                float sdL = f_sdLast(rBuf, i_rvL)
+                volRat := sdL > 0 ? sdS / sdL : na
+                f_push(rvBuf, sdS, i_pctSess * nSlots)
+                volPct := f_pctRank(rvBuf, sdS)
+                // TSMOM z = N-bar normalised return / (sigma * sqrt(N))
+                tsmZ := sdL > 0 ? f_sumLast(rBuf, i_tsN) / (sdL * math.sqrt(i_tsN)) : 0.0
+
+            // ── Module 2: scoring + hysteresis once every module has data
+            isReady := sz >= maxNeed
+            if isReady
+                // each detector votes in [-1, 1]; + = trending, - = mean-reverting
+                float sVR = f_clamp((vr - 1.0) / i_vrScale)
+                float sER = f_clamp((er - i_erMid) / i_erScale)
+                float sSP = f_clamp(math.log(math.max(nz(spr, 1.0), 1e-9)) / i_spScale)
+                float wSum = i_wVR + i_wER + i_wSP
+                tScore := wSum > 0 ? (i_wVR * sVR + i_wER * sER + i_wSP * sSP) / wSum : 0.0
+                bool hiVol = nz(volRat) > i_volRatHi or nz(volPct) > i_volPctHi
+
+                // candidate state (precedence: trend > chop > mean-revert > hold)
+                int cand = regime
+                if tScore >= i_trendTh
+                    cand := kS >= 0 ? R_TU : R_TD        // direction = Kalman slope sign
+                else if hiVol
+                    cand := R_CH
+                else if tScore <= i_mrTh
+                    cand := R_MR
+                else
+                    // neutral band: keep the current state, except that a stale
+                    // chop (vol has calmed) or warm-up falls back to MEAN_REVERT
+                    cand := regime == R_CH or regime == R_WARM ? R_MR : regime
+
+                // hysteresis: the candidate must repeat i_confirm times in a row
+                if cand == regime
+                    pend    := regime
+                    pendCnt := 0
+                else if cand == pend
+                    pendCnt += 1
+                else
+                    pend    := cand
+                    pendCnt := 1
+                // a CUSUM break resets the confirmation counter
+                if cuBreak
+                    pendCnt := 0
+                if pendCnt >= i_confirm
+                    regime  := pend
+                    pendCnt := 0
+                    barsIn  := 0
+                barsIn += 1
+
+    // ── Return the previous (closed) bar's values: non-repainting ──
+    [regime[1], barsIn[1], vr[1], er[1], spr[1], volRat[1], volPct[1], cuBreak[1], cuP[1], cuN[1], kL[1], kS[1], slopeZ[1], tsmZ[1], vw[1], vsd[1], vwSlope[1], orH[1], orL[1], orState[1], atr5[1], close[1], inS[1], tScore[1], isReady[1], pendCnt[1], pend[1], profN[1]]
+
+// ─── Pull the analysis timeframe (one request) ──────────────────────────────
+[rgRaw, rgBars, aVR, aER, aSP, aVolRat, aVolPct, aCuBrk, aCuP, aCuN, aKL, aKS, aKZ, aTsZ, aVW, aVSD, aVWSlope, aORH, aORL, aORSt, aATR, aClose, aInS, aTScore, aReady, aPendCnt, aPend, aProfN] = request.security(syminfo.tickerid, i_tf, f_analysis(), lookahead = barmerge.lookahead_on)
+
+// Regime code with warm-up default
+rg = nz(rgRaw, R_WARM)
+
+// The analysis timeframe may not be lower than the chart timeframe
+// Input sanity checks (run once)
+if barstate.isfirst
+    if timeframe.in_seconds(i_tf) < timeframe.in_seconds()
+        runtime.error("Analysis timeframe must be >= the chart timeframe. Use a 15S chart with a 5-minute analysis timeframe.")
+    if i_spLow <= i_spHigh
+        runtime.error("Spectral low-band period must be greater than the high-band period.")
+    if i_rvS >= i_rvL
+        runtime.error("Short realized-vol length must be shorter than the long length.")
+    if i_vrQ * 2 > i_vrWin
+        runtime.error("Variance-ratio window must be at least 2 x q.")
+
+// =============================================================================
+//  MODULE 1 + 5 ON THE CHART: session window, blackouts, 15s features
+// =============================================================================
+[cInS, cMin, cFirst] = f_sessInfo()
+
+// News blackouts (each evaluated separately; no lazy evaluation of time())
+bw1Hit = not na(time(timeframe.period, i_bw1, i_tz))
+bw2Hit = not na(time(timeframe.period, i_bw2, i_tz))
+bw3Hit = not na(time(timeframe.period, i_bw3, i_tz))
+inBlackout = (i_bw1On and bw1Hit) or (i_bw2On and bw2Hit) or (i_bw3On and bw3Hit)
+
+// Entry window: in session, past the skip period, before the no-new-entry
+// cut-off, and outside every blackout
+entryWindow = cInS and cMin >= i_skipMin and cMin < sessLen - i_noNewMin and not inBlackout
+// Flatten window: outside the session, or within i_flatMin of the end
+flattenNow = not cInS or cMin >= sessLen - i_flatMin
+
+// 15s fast EMA and 15s session VWAP + bands (execution reference levels)
+emaF = ta.ema(close, i_emaLen)
+[vw15, vsd15] = f_vwap(cInS, cFirst, hlc3, volume)
+vw15Prev   = vw15[1]
+crossUpEma = ta.crossover(close, emaF)
+crossDnEma = ta.crossunder(close, emaF)
+
+// ─── Module 5: order-flow proxy ─────────────────────────────────────────────
+// Pine v6 exposes no tick-level bid/ask or footprint data through
+// request.security-style calls for every plan, so delta is approximated:
+//   LTF: sum over intrabars of volume * sign(close - open)
+//   CLV: volume * ((close-low) - (high-close)) / (high-low) on the 15s bar
+f_ltfDelta() =>
+    volume * math.sign(close - open)
+ltfArr   = request.security_lower_tf(syminfo.tickerid, i_ofLtf, f_ltfDelta(), ignore_invalid_timeframe = true)
+ltfN     = ltfArr.size()
+clvDelta = high > low ? nz(volume) * ((close - low) - (high - close)) / (high - low) : 0.0
+useLtf   = i_ofMethod == OF_LTF and ltfN > 0
+barDelta = useLtf ? ltfArr.sum() : clvDelta
+ofSum    = math.sum(barDelta, i_ofLen)
+ofUsed   = useLtf ? "LTF " + i_ofLtf + " up/down vol" : "CLV approximation"
+ofOkL    = not i_reqOF or ofSum > 0
+ofOkS    = not i_reqOF or ofSum < 0
+
+// ─── Module 5: raw 15s triggers ─────────────────────────────────────────────
+// Trend: pullback that touches the fast EMA and closes back beyond it, or a
+// VWAP reclaim (close crosses VWAP in the setup direction).
+pullL = low <= emaF and close > emaF
+pullS = high >= emaF and close < emaF
+reclL = not na(vw15) and not na(vw15Prev) and close > vw15 and close[1] <= vw15Prev
+reclS = not na(vw15) and not na(vw15Prev) and close < vw15 and close[1] >= vw15Prev
+trendTrigL = (i_usePullback and pullL) or (i_useReclaim and reclL)
+trendTrigS = (i_usePullback and pullS) or (i_useReclaim and reclS)
+
+// =============================================================================
+//  MODULE 4: SETUPS, armed when a 5m bar closes (first 15s bar of the next 5m)
+// =============================================================================
+newAna = timeframe.change(i_tf)
+
+var int   armDir    = 0      // +1 long, -1 short, 0 none
+var int   armType   = 0      // S_TREND or S_FADE
+var int   armAge    = 0      // 5m bars since arming
+var int   armRegime = R_WARM // regime that armed the setup
+var float armMult   = 1.0    // size multiplier (reduced in chop)
+bool evArm    = false
+bool evExpire = false
+
+if newAna
+    // age / expire / cancel an existing setup
+    if armDir != 0
+        armAge += 1
+        if armAge >= i_expire
+            armDir   := 0
+            evExpire := true
+        else if i_cancelChg and rg != armRegime
+            armDir   := 0
+            evExpire := true
+    // evaluate new setups on the closed 5m bar (session bars with full data)
+    if aInS and aReady
+        int   nd = 0
+        int   nt = 0
+        float nm = 1.0
+        if rg == R_TU and aKZ > i_slopeZTh and aTsZ > 0 and aClose > aVW
+            nd := 1
+            nt := S_TREND
+        else if rg == R_TD and aKZ < -i_slopeZTh and aTsZ < 0 and aClose < aVW
+            nd := -1
+            nt := S_TREND
+        else if rg == R_MR or (rg == R_CH and i_chopMode == CH_RED)
+            // fade a close beyond the +/- band, targeting VWAP
+            if aClose >= aVW + i_mrBand * aVSD
+                nd := -1
+                nt := S_FADE
+            else if aClose <= aVW - i_mrBand * aVSD
+                nd := 1
+                nt := S_FADE
+            nm := rg == R_CH ? i_chopMult : 1.0
+        if nd != 0
+            armDir    := nd
+            armType   := nt
+            armAge    := 0
+            armRegime := rg
+            armMult   := nm
+            evArm     := true
+
+// Setup-specific trigger on the 15s chart
+trigL = armDir == 1 and (armType == S_TREND ? trendTrigL : crossUpEma) and ofOkL
+trigS = armDir == -1 and (armType == S_TREND ? trendTrigS : crossDnEma) and ofOkS
+
+// =============================================================================
+//  MODULE 6: RISK & SIZING (shared pieces)
+// =============================================================================
+// Stop distance from the 5m ATR only (never from 15s bars), rounded up to a tick
+stopPts  = not na(aATR) ? math.ceil(i_stopMult * aATR / tick) * tick : na
+trailOff = not na(aATR) ? math.max(tick, math.round(i_trailMult * aATR / tick) * tick) : na
+
+// Contracts = floor(budget / (stop points * point value)), capped
+f_contracts(float sp, float budget) =>
+    int q = 0
+    if not na(sp) and sp > 0 and budget > 0
+        q := math.min(i_maxC, int(math.floor(budget / (sp * pv))))
+    q
+
+// JSON number helper (null for na)
+f_num(float x) =>
+    na(x) ? "null" : str.tostring(x, format.mintick)
+
+// JSON alert payload
+f_json(string ev, string side, float entry, float stop, float tgt, int qty, int reg) =>
+    '{"event":"' + ev + '","symbol":"' + syminfo.ticker + '","side":"' + side + '","entry":' + f_num(entry) + ',"stop":' + f_num(stop) + ',"target":' + f_num(tgt) + ',"contracts":' + str.tostring(qty) + ',"regime":"' + f_regName(reg) + '"}'
+
+newDay = timeframe.change("D")
+
+// >>> SHARED-CORE-END
+
+// Entries are allowed only inside the selected backtest sample
+inRange = time >= i_btStart and time < i_btEnd and (i_btMode == M_ALL or (i_btMode == M_IS ? time < i_btSplit : time >= i_btSplit))
+
+// =============================================================================
+//  MODULE 6: STRATEGY ENGINE
+//  P&L and limits come from the strategy's own accounting (commission and
+//  slippage included), so the backtest enforces exactly what it reports.
+// =============================================================================
+var float dayStartNet = 0.0
+var int   tradesToday = 0
+var float peakEq      = strategy.initial_capital
+var float posRisk     = na
+var float posTgtAbs   = na
+var int   posType     = 0
+var string lastSkip   = ""
+
+bool  evFlat  = false
+bool  evTrigL = false
+bool  evTrigS = false
+float trigEntry = na
+float trigStop  = na
+float trigTgt   = na
+int   trigQty   = 0
+
+if newDay
+    dayStartNet := strategy.netprofit
+    tradesToday := 0
+
+// ── account limits from the strategy's accounting
+realToday = strategy.netprofit - dayStartNet
+openPL    = strategy.openprofit
+dayPL     = realToday + openPL
+eqClosed  = strategy.initial_capital + strategy.netprofit
+peakEq   := math.max(peakEq, eqClosed)
+ddRoom    = eqClosed + openPL - (peakEq - i_maxDD) - i_ddBuf
+dayRoom   = i_dayLoss + dayPL
+hitDay    = dayPL <= -i_dayLoss
+hitDD     = ddRoom <= 0
+hitTrades = tradesToday >= i_maxTrades
+haltReason = hitDay ? "DAILY LOSS" : hitDD ? "DD BUFFER" : hitTrades ? "MAX TRADES" : ""
+posSize   = strategy.position_size
+
+if barstate.isconfirmed
+    // ── flatten at session end or when a hard limit is breached
+    if posSize != 0 and (flattenNow or (i_flatLimit and (hitDay or hitDD)))
+        strategy.close_all(comment = flattenNow ? "session end" : "limit: " + haltReason)
+        evFlat := true
+
+    // ── entry trigger: market order at the next bar's open with bracket exit
+    if posSize == 0 and armDir != 0 and entryWindow and inRange and haltReason == "" and (trigL or trigS)
+        float budget = i_fitRoom ? math.min(i_risk, dayRoom, ddRoom) : i_risk
+        int q = int(math.floor(f_contracts(stopPts, budget) * armMult))
+        float tgtAbs = armType == S_FADE ? vw15 : close + armDir * i_tgtR * stopPts
+        bool rrOk = armType != S_FADE or (not na(vw15) and (vw15 - close) * armDir >= i_minRR * stopPts)
+        if q >= 1 and rrOk
+            string eid = armDir == 1 ? "L" : "S"
+            strategy.entry(eid, armDir == 1 ? strategy.long : strategy.short, qty = q, comment = (armType == S_TREND ? "trend " : "fade ") + eid)
+            // stop and trail are relative to the actual fill (ticks);
+            // the fade target is the absolute VWAP level at trigger time
+            float lossT = math.round(stopPts / tick)
+            float trP   = i_useTrail ? math.round(i_trailAct * stopPts / tick) : na
+            float trO   = i_useTrail ? math.max(1, math.round(trailOff / tick)) : na
+            if armType == S_FADE
+                strategy.exit("X" + eid, eid, loss = lossT, limit = tgtAbs, trail_points = trP, trail_offset = trO)
+            else
+                strategy.exit("X" + eid, eid, loss = lossT, profit = math.round(i_tgtR * stopPts / tick), trail_points = trP, trail_offset = trO)
+            tradesToday += 1
+            posRisk   := stopPts
+            posTgtAbs := tgtAbs
+            posType   := armType
+            evTrigL   := armDir == 1
+            evTrigS   := armDir == -1
+            trigEntry := close
+            trigStop  := close - armDir * stopPts
+            trigTgt   := tgtAbs
+            trigQty   := q
+            armDir    := 0
+            lastSkip  := ""
+        else
+            lastSkip := q < 1 ? "size < 1 contract" : "fade R:R too small"
+
+// Prospective size for the dashboard
+dashBudget = i_fitRoom ? math.min(i_risk, dayRoom, ddRoom) : i_risk
+dashQty    = f_contracts(stopPts, dashBudget)
+
+// Initial bracket levels of the open position (trailing moves are not drawn)
+posDirNow = posSize > 0 ? 1 : posSize < 0 ? -1 : 0
+stopLine  = posDirNow != 0 ? strategy.position_avg_price - posDirNow * posRisk : na
+tgtLine   = posDirNow != 0 ? (posType == S_FADE ? posTgtAbs : strategy.position_avg_price + posDirNow * i_tgtR * posRisk) : na
+
+// =============================================================================
+//  MODULE 7: VISUALS
+// =============================================================================
+rgCol = f_regColor(rg)
+bgcolor(i_showBg ? color.new(rgCol, 88) : na, title = "Regime background")
+
+plot(i_showKal ? aKL : na, "Kalman level (5m)", color = color.new(color.yellow, 0), linewidth = 2, style = plot.style_stepline)
+plot(i_showVwap and cInS ? vw15 : na, "VWAP (15s)", color = color.new(color.white, 0), linewidth = 2, style = plot.style_linebr)
+plot(i_showVwap and cInS ? vw15 + vsd15 : na, "VWAP +1σ", color = color.new(color.gray, 30), style = plot.style_linebr)
+plot(i_showVwap and cInS ? vw15 - vsd15 : na, "VWAP -1σ", color = color.new(color.gray, 30), style = plot.style_linebr)
+plot(i_showVwap and cInS ? vw15 + i_mrBand * vsd15 : na, "VWAP +2σ", color = color.new(color.fuchsia, 20), style = plot.style_linebr)
+plot(i_showVwap and cInS ? vw15 - i_mrBand * vsd15 : na, "VWAP -2σ", color = color.new(color.fuchsia, 20), style = plot.style_linebr)
+plot(i_showOR and cInS and cMin >= i_orMin ? aORH : na, "OR high", color = color.new(color.aqua, 0), style = plot.style_linebr)
+plot(i_showOR and cInS and cMin >= i_orMin ? aORL : na, "OR low", color = color.new(color.aqua, 0), style = plot.style_linebr)
+plot(stopLine, "Initial stop", color = color.new(color.red, 0), style = plot.style_linebr, linewidth = 2)
+plot(tgtLine, "Target", color = color.new(color.lime, 0), style = plot.style_linebr, linewidth = 2)
+
+plotshape(i_showMarks and evArm and armDir == 1, "Setup armed long", shape.triangleup, location.belowbar, color.new(color.teal, 40), size = size.tiny, text = "arm")
+plotshape(i_showMarks and evArm and armDir == -1, "Setup armed short", shape.triangledown, location.abovebar, color.new(color.red, 40), size = size.tiny, text = "arm")
+plotshape(i_showMarks and evTrigL, "Entry trigger long", shape.labelup, location.belowbar, color.new(color.lime, 0), size = size.small, text = "L")
+plotshape(i_showMarks and evTrigS, "Entry trigger short", shape.labeldown, location.abovebar, color.new(color.red, 0), size = size.small, text = "S")
+plotshape(i_showMarks and evFlat, "Flattened", shape.square, location.abovebar, color.new(color.gray, 0), size = size.tiny)
+
+// ─── Legend ─────────────────────────────────────────────────────────────────
+var table legend = table.new(position.bottom_left, 1, 4, border_width = 1)
+if i_showLeg and barstate.islast
+    table.cell(legend, 0, 0, "TREND_UP", bgcolor = color.new(color.teal, 60), text_color = color.white, text_size = size.tiny)
+    table.cell(legend, 0, 1, "TREND_DOWN", bgcolor = color.new(color.red, 60), text_color = color.white, text_size = size.tiny)
+    table.cell(legend, 0, 2, "MEAN_REVERT", bgcolor = color.new(color.blue, 60), text_color = color.white, text_size = size.tiny)
+    table.cell(legend, 0, 3, "HIGH_VOL_CHOP", bgcolor = color.new(color.orange, 60), text_color = color.white, text_size = size.tiny)
+
+// ─── Dashboard ──────────────────────────────────────────────────────────────
+f_row(table t, int r, string k, string v, color c) =>
+    table.cell(t, 0, r, k, text_color = color.silver, text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, r, v, text_color = c, text_size = size.small, text_halign = text.align_right)
+
+var table dash = table.new(position.top_right, 2, 22, bgcolor = color.new(color.black, 20), border_width = 1, border_color = color.new(color.gray, 70))
+if i_showDash and barstate.islast
+    string armTxt = armDir == 0 ? "none" : (armDir == 1 ? "LONG " : "SHORT ") + (armType == S_TREND ? "trend" : "fade") + " (" + str.tostring(armAge) + "/" + str.tostring(i_expire) + ")"
+    string cuTxt  = aCuBrk ? "BREAK" : "S+ " + str.tostring(aCuP, "#.0") + " / S- " + str.tostring(aCuN, "#.0") + " (h " + str.tostring(i_cuH, "#.0") + ")"
+    string pendTxt = aPendCnt > 0 ? " → " + f_regName(aPend) + " " + str.tostring(aPendCnt) + "/" + str.tostring(i_confirm) : ""
+    f_row(dash, 0, "Regime", f_regName(rg) + pendTxt, rgCol)
+    f_row(dash, 1, "Bars in regime", str.tostring(rgBars), color.white)
+    f_row(dash, 2, "Trend score", str.tostring(aTScore, "#.00"), color.white)
+    f_row(dash, 3, "Variance ratio", str.tostring(aVR, "#.00"), color.white)
+    f_row(dash, 4, "Efficiency ratio", str.tostring(aER, "#.00"), color.white)
+    f_row(dash, 5, "Spectral lo/hi", str.tostring(aSP, "#.00"), color.white)
+    f_row(dash, 6, "Vol ratio / pctile", str.tostring(aVolRat, "#.00") + " / " + str.tostring(aVolPct, "#") + "%", color.white)
+    f_row(dash, 7, "CUSUM", cuTxt, aCuBrk ? color.orange : color.white)
+    f_row(dash, 8, "Kalman slope z", str.tostring(aKZ, "#.00"), aKZ > 0 ? color.teal : color.red)
+    f_row(dash, 9, "TSMOM z", str.tostring(aTsZ, "#.00"), aTsZ > 0 ? color.teal : color.red)
+    f_row(dash, 10, "VWAP slope (ATR/bar)", str.tostring(aVWSlope, "#.000"), color.white)
+    f_row(dash, 11, "OR state", aORSt == 1 ? "above ORH" : aORSt == -1 ? "below ORL" : "inside", color.white)
+    f_row(dash, 12, "Armed setup", armTxt, armDir == 1 ? color.teal : armDir == -1 ? color.red : color.gray)
+    f_row(dash, 13, "Order flow", ofUsed + " Σ " + str.tostring(ofSum, "#"), ofSum > 0 ? color.teal : color.red)
+    f_row(dash, 14, "Stop (pts) / contracts", str.tostring(stopPts, format.mintick) + " / " + str.tostring(dashQty), color.white)
+    f_row(dash, 15, "Position", posSize == 0 ? "flat" : str.tostring(posSize) + " @ " + str.tostring(strategy.position_avg_price, format.mintick), posSize == 0 ? color.gray : color.yellow)
+    f_row(dash, 16, "Day P&L / limit", str.tostring(dayPL, "#.00") + " / -" + str.tostring(i_dayLoss, "#"), dayPL >= 0 ? color.teal : color.red)
+    f_row(dash, 17, "Trades today", str.tostring(tradesToday) + " / " + str.tostring(i_maxTrades), color.white)
+    f_row(dash, 18, "DD room ($)", str.tostring(ddRoom, "#.00"), ddRoom > 0 ? color.white : color.red)
+    f_row(dash, 19, "Status", haltReason != "" ? "HALT: " + haltReason : not inRange ? "outside backtest sample" : not entryWindow ? "outside entry window" : lastSkip != "" ? "skipped: " + lastSkip : "OK", haltReason != "" ? color.red : color.teal)
+    f_row(dash, 20, "Profile sessions (slot)", str.tostring(aProfN) + " / " + str.tostring(i_todSess), aProfN >= i_todMin ? color.white : color.orange)
+    f_row(dash, 21, "Data ready", aReady ? "yes" : "warming up", aReady ? color.teal : color.orange)
+
+// =============================================================================
+//  MODULE 7: ALERTS (alert() works in strategies; alertcondition() does not)
+// =============================================================================
+rgChg = rg != nz(rg[1], R_WARM) and rg != R_WARM
+if barstate.isconfirmed
+    if rgChg
+        alert(f_json("regime_change", "none", na, na, na, 0, rg), alert.freq_once_per_bar_close)
+    if evArm
+        alert(f_json("setup_armed", armDir == 1 ? "long" : "short", aClose, aClose - armDir * stopPts, armType == S_FADE ? aVW : aClose + armDir * i_tgtR * stopPts, dashQty, rg), alert.freq_once_per_bar_close)
+    if evTrigL or evTrigS
+        alert(f_json("entry", evTrigL ? "long" : "short", trigEntry, trigStop, trigTgt, trigQty, rg), alert.freq_once_per_bar_close)
