@@ -148,7 +148,9 @@ tgtLine   = posDirNow != 0 ? (posType == S_FADE ? posTgtAbs : strategy.position_
 rgCol = f_regColor(rg)
 bgcolor(i_showBg ? color.new(rgCol, 88) : na, title = "Regime background")
 
-plot(i_showKal ? aKL : na, "Kalman level (5m)", color = color.new(color.yellow, 0), linewidth = 2, style = plot.style_stepline)
+pKal   = plot(i_showKal ? aKL : na, "Kalman level (5m)", color = kalLineCol, linewidth = 2, style = plot.style_stepline)
+pOpen5 = plot(i_showKal and i_kalFill ? open5 : na, "5m open", color = color.new(color.gray, 60), style = plot.style_stepline)
+fill(pKal, pOpen5, color = i_showKal and i_kalFill ? kalFillCol : na, title = "5m open vs Kalman fill")
 plot(i_showVwap and cInS ? vw15 : na, "VWAP (15s)", color = color.new(color.white, 0), linewidth = 2, style = plot.style_linebr)
 plot(i_showVwap and cInS ? vw15 + vsd15 : na, "VWAP +1σ", color = color.new(color.gray, 30), style = plot.style_linebr)
 plot(i_showVwap and cInS ? vw15 - vsd15 : na, "VWAP -1σ", color = color.new(color.gray, 30), style = plot.style_linebr)

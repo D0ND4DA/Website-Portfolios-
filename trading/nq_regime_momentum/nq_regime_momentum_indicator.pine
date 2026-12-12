@@ -170,6 +170,11 @@ i_showBg    = input.bool(true, "Tint background by regime", group = G_VIS)
 i_showDash  = input.bool(true, "Show dashboard", group = G_VIS)
 i_showLeg   = input.bool(true, "Show regime legend", group = G_VIS)
 i_showKal   = input.bool(true, "Plot Kalman level", group = G_VIS)
+i_kalGrad   = input.bool(true, "Kalman gradient: 5m open vs Kalman", group = G_VIS, tooltip = "Colours the Kalman line (and the fill) by where the current 5m bar opened relative to the Kalman level: bear colour below, grey at the level, bull colour above. Strength = distance in 5m ATRs.")
+i_kalGradAtr = input.float(1.0, "Gradient full strength at (x 5m ATR)", minval = 0.1, step = 0.1, group = G_VIS)
+i_kalBull   = input.color(color.lime, "Open above Kalman", inline = "kg", group = G_VIS)
+i_kalBear   = input.color(color.red, "below", inline = "kg", group = G_VIS)
+i_kalFill   = input.bool(true, "Fill between 5m open and Kalman", group = G_VIS)
 i_showVwap  = input.bool(true, "Plot VWAP and bands", group = G_VIS)
 i_showOR    = input.bool(true, "Plot opening range", group = G_VIS)
 i_showMarks = input.bool(true, "Plot setup / trigger / exit markers", group = G_VIS)
@@ -715,6 +720,26 @@ trendTrigS = (i_usePullback and pullS) or (i_useReclaim and reclS)
 // =============================================================================
 newAna = timeframe.change(i_tf)
 
+// ─── Module 7 helper: 5m open vs Kalman gradient ────────────────────────────
+// The 5m open is the open of the first chart bar of each 5m period: it is
+// known at that bar, so no lookahead. The Kalman level it is compared with is
+// the estimate from the last closed 5m bar, i.e. the latest available at the
+// moment the 5m bar opens. Distance is measured in 5m ATRs.
+var float open5 = na
+if newAna
+    open5 := open
+kalDist = not na(open5) and not na(aKL) and not na(aATR) and aATR > 0 ? (open5 - aKL) / aATR : na
+
+// Three-stop gradient: bear colour (-full) -> grey (0) -> bull colour (+full)
+f_kalColor(float d, int transp) =>
+    color neutral = color.new(color.gray, transp)
+    color res = neutral
+    if not na(d)
+        res := d >= 0 ? color.from_gradient(d, 0.0, i_kalGradAtr, neutral, color.new(i_kalBull, transp)) : color.from_gradient(d, -i_kalGradAtr, 0.0, color.new(i_kalBear, transp), neutral)
+    res
+kalLineCol = i_kalGrad ? f_kalColor(kalDist, 0) : color.new(color.yellow, 0)
+kalFillCol = f_kalColor(kalDist, 75)
+
 var int   armDir    = 0      // +1 long, -1 short, 0 none
 var int   armType   = 0      // S_TREND or S_FADE
 var int   armAge    = 0      // 5m bars since arming
@@ -940,7 +965,9 @@ dashQty    = f_contracts(stopPts, dashBudget)
 rgCol = f_regColor(rg)
 bgcolor(i_showBg ? color.new(rgCol, 88) : na, title = "Regime background")
 
-plot(i_showKal ? aKL : na, "Kalman level (5m)", color = color.new(color.yellow, 0), linewidth = 2, style = plot.style_stepline)
+pKal   = plot(i_showKal ? aKL : na, "Kalman level (5m)", color = kalLineCol, linewidth = 2, style = plot.style_stepline)
+pOpen5 = plot(i_showKal and i_kalFill ? open5 : na, "5m open", color = color.new(color.gray, 60), style = plot.style_stepline)
+fill(pKal, pOpen5, color = i_showKal and i_kalFill ? kalFillCol : na, title = "5m open vs Kalman fill")
 plot(i_showVwap and cInS ? vw15 : na, "VWAP (15s)", color = color.new(color.white, 0), linewidth = 2, style = plot.style_linebr)
 plot(i_showVwap and cInS ? vw15 + vsd15 : na, "VWAP +1σ", color = color.new(color.gray, 30), style = plot.style_linebr)
 plot(i_showVwap and cInS ? vw15 - vsd15 : na, "VWAP -1σ", color = color.new(color.gray, 30), style = plot.style_linebr)

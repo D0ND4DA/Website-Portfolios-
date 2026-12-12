@@ -319,7 +319,16 @@ cancelled when the regime changes. A trigger consumes the setup.
 | *(indicator only)* Account start balance | 50,000 | For the DD math (the strategy uses `initial_capital`) |
 
 ### 11 · Visuals
-Toggles for the background, dashboard, legend, Kalman, VWAP, OR and markers.
+Toggles for the background, dashboard, legend, Kalman, VWAP, OR and markers, plus:
+
+| Input | Default | Meaning |
+|---|---|---|
+| Kalman gradient: 5m open vs Kalman | on | Colours the Kalman line by where the current 5m bar **opened** relative to the Kalman level: bear colour below, grey at the level, bull colour above |
+| Gradient full strength at (× 5m ATR) | 1.0 | Distance at which the colour is fully saturated |
+| Open above / below Kalman colours | lime / red | Gradient end colours |
+| Fill between 5m open and Kalman | on | Draws the 5m open as a step line and fills the gap with the same gradient (faded) |
+
+The 5m open is the open of the first 15s bar of each 5m period, so it is known when the bar opens (no lookahead). It is compared with the Kalman estimate from the last closed 5m bar, which is the latest estimate available at that moment. The colour is fixed for the whole 5m bar and does not repaint.
 
 ### 12 · Backtest window (strategy only)
 | Input | Default | Meaning |
