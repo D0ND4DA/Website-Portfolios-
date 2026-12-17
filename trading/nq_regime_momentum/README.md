@@ -171,7 +171,7 @@ cancelled when the regime changes. A trigger consumes the setup.
   * *CLV*: volume · ((C−L) − (H−C)) / (H−L) on the 15s bar.
   * True bid/ask delta (footprint) is **not** used; see section 7.
 * No entries outside the session, in the first *N* minutes, in the last
-  *N* minutes, or inside an enabled news blackout. Positions are flattened
+  *N* minutes. Positions are flattened
   *N* minutes before the session ends.
 
 ### Module 6: risk and position sizing
@@ -220,15 +220,14 @@ cancelled when the regime changes. A trigger consumes the setup.
 |---|---|---|
 | Analysis timeframe | 5 | The timeframe every regime and momentum module runs on. It must be ≥ the chart timeframe. |
 
-### 2 · Session & news blackouts
+### 2 · Session window
 | Input | Default | Meaning |
 |---|---|---|
 | Trading session | 0930-1600 | Session in `HHMM-HHMM` |
-| Session timezone | America/New_York | Timezone for the session and the blackouts |
+| Session timezone | America/New_York | Timezone for the session |
 | Skip first N minutes | 5 | No entries this long after the open |
 | No new entries in the last N minutes | 10 | Entry cut-off before the close |
 | Flatten N minutes before session end | 1 | Forced exit (0 = first bar outside the session) |
-| News blackout 1/2/3 (+ checkbox) | off; 0828-0840, 0958-1005, 1355-1410 | Windows with no new entries. They apply **every day** while enabled, so turn them on for event days (CPI, 10:00 data, FOMC). Window 1 sits before RTH by default; move it if you trade ETH. |
 
 ### 3 · Time-of-day vol profile
 | Input | Default | Meaning |
@@ -368,8 +367,8 @@ notional · orders fill at the next bar's open.
   target. Its trailing stop is managed by `strategy.exit` and is visible in
   the List of Trades.
 * **Order flow is approximate.** See section 7.
-* **News blackouts are clock-based**, not calendar-based. Enable them on the
-  days that need them.
+* **No news filter.** Entries are not blocked around scheduled releases (CPI,
+  10:00 data, FOMC). Disable the system manually on event days if needed.
 * **Continuous contracts** (NQ1!) roll. A back-adjusted series (NQ1! with
   *Settings → Symbol → Adjust for contract changes*) avoids false gaps.
 * **Commission defaults** are ballpark figures. Replace them with your
@@ -431,7 +430,6 @@ notional · orders fill at the next bar's open.
 | **Kalman smoother / MLE noise tuning** | A smoother uses future data; MLE over history is expensive | A forward filter only, with noise in ATR² units set by hand | Use `pykalman` or `statsmodels.UnobservedComponents` (local linear trend) and fit Q/R by maximum likelihood on training data; run the filter forward only for signals. |
 | **Proper VR inference** | Lo–MacKinlay heteroskedasticity-robust z-statistics need extra moments | The raw VR ratio, with an overlapping-sum estimator and simple bias handling | `arch.unitroot.VarianceRatio(robust=True)` for z-stats and p-values. |
 | **Exact percentile over a long history** | `max_bars_back` and loop costs | An array rank over the last sessions × slots values | `pandas.Series.rolling(...).rank(pct=True)` over any length. |
-| **Calendar-aware news blackouts** | No economic calendar access | Three manually enabled time windows | Join an economic calendar (e.g. from a data vendor) to the bar timestamps. |
 | **Realistic fills** | The broker emulator uses bar OHLC | Next-open fills, slippage ticks, stop-first assumption | Event-driven backtest on L1/L2 data (e.g. `nautilus_trader`, `hftbacktest`) with queue position and latency. |
 
 ---
@@ -447,7 +445,7 @@ notional · orders fill at the next bar's open.
   added to the profile.
 - [x] **Stops from 5m ATR only.** `stopPts` uses `aATR` from the security
   call. No 15s range is used.
-- [x] **Session, skip-open, end-of-day cut-off and blackouts** gate every
+- [x] **Session, skip-open and end-of-day cut-off** gate every
   entry. Positions are flattened before the session end.
 - [x] **Limits respected.** One security call, one lower-timeframe call,
   bounded arrays, about 1.3k-operation DFT loops only on 5m session bars,

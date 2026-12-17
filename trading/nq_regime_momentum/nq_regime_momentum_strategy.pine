@@ -38,7 +38,7 @@ const string INST_MNQ = "MNQ ($2/pt)"
 
 // Input groups
 const string G_TF   = "1 · Timeframes"
-const string G_SESS = "2 · Session & news blackouts (Module 1)"
+const string G_SESS = "2 · Session window (Module 1)"
 const string G_TOD  = "3 · Time-of-day vol profile (Module 1)"
 const string G_VR   = "4a · Variance ratio (Module 2)"
 const string G_ER   = "4b · Efficiency ratio (Module 2)"
@@ -58,18 +58,12 @@ const string G_VIS  = "11 · Visuals (Module 7)"
 // ─── Inputs: timeframes ──────────────────────────────────────────────────────
 i_tf = input.timeframe("5", "Analysis timeframe", group = G_TF, tooltip = "All regime and momentum modules run on this timeframe, using confirmed bars only. Must be >= the chart timeframe (the chart is meant to be 15S).")
 
-// ─── Inputs: Module 1, session & blackouts ──────────────────────────────────
+// ─── Inputs: Module 1, session window ───────────────────────────────────────
 i_sess     = input.session("0930-1600", "Trading session (HHMM-HHMM)", group = G_SESS, tooltip = "Session used for the vol profile, VWAP anchor, opening range and entry window. Default: NQ RTH.")
 i_tz       = input.string("America/New_York", "Session timezone", group = G_SESS)
 i_skipMin  = input.int(5, "Skip first N minutes of session", minval = 0, maxval = 120, group = G_SESS)
 i_noNewMin = input.int(10, "No new entries in the last N minutes", minval = 0, maxval = 120, group = G_SESS)
 i_flatMin  = input.int(1, "Flatten N minutes before session end", minval = 0, maxval = 60, group = G_SESS, tooltip = "0 = flatten on the first bar outside the session.")
-i_bw1On    = input.bool(false, "", inline = "bw1", group = G_SESS)
-i_bw1      = input.session("0828-0840", "News blackout 1", inline = "bw1", group = G_SESS)
-i_bw2On    = input.bool(false, "", inline = "bw2", group = G_SESS)
-i_bw2      = input.session("0958-1005", "News blackout 2", inline = "bw2", group = G_SESS)
-i_bw3On    = input.bool(false, "", inline = "bw3", group = G_SESS)
-i_bw3      = input.session("1355-1410", "News blackout 3", inline = "bw3", group = G_SESS)
 
 // ─── Inputs: Module 1, time-of-day vol profile ──────────────────────────────
 i_todSess = input.int(20, "Profile lookback (sessions)", minval = 2, maxval = 60, group = G_TOD, tooltip = "For each 5m slot of the session: mean |log return| over the last N sessions.")
@@ -660,19 +654,12 @@ if barstate.isfirst
         runtime.error("Variance-ratio window must be at least 2 x q.")
 
 // =============================================================================
-//  MODULE 1 + 5 ON THE CHART: session window, blackouts, 15s features
+//  MODULE 1 + 5 ON THE CHART: session window, 15s features
 // =============================================================================
 [cInS, cMin, cFirst] = f_sessInfo()
 
-// News blackouts (each evaluated separately; no lazy evaluation of time())
-bw1Hit = not na(time(timeframe.period, i_bw1, i_tz))
-bw2Hit = not na(time(timeframe.period, i_bw2, i_tz))
-bw3Hit = not na(time(timeframe.period, i_bw3, i_tz))
-inBlackout = (i_bw1On and bw1Hit) or (i_bw2On and bw2Hit) or (i_bw3On and bw3Hit)
-
-// Entry window: in session, past the skip period, before the no-new-entry
-// cut-off, and outside every blackout
-entryWindow = cInS and cMin >= i_skipMin and cMin < sessLen - i_noNewMin and not inBlackout
+// Entry window: in session, past the skip period, before the no-new-entry cut-off
+entryWindow = cInS and cMin >= i_skipMin and cMin < sessLen - i_noNewMin
 // Flatten window: outside the session, or within i_flatMin of the end
 flattenNow = not cInS or cMin >= sessLen - i_flatMin
 
