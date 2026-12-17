@@ -74,22 +74,25 @@ next bar's open, so the live fill will differ by up to one 15-second bar.
 * The time-of-day profile normalizes each bar by the profile **before**
   that bar is added, so a bar never normalizes itself.
 
-### Module 1: session and time-of-day volatility
+### Module 1: trading day and time-of-day volatility
 
-* The session (`HHMM-HHMM` in the session timezone) defines the trading day,
-  the VWAP and opening-range anchor, the vol profile slots and the entry
-  window.
-* **Slots**: the session is split into analysis-timeframe slots (RTH at 5m
-  gives 78 slots). For each slot, a ring buffer keeps |log return| for the
-  last *N* sessions, with a running sum, so each update costs O(1).
+* There is **no trading-session filter**: the system can trade whenever the
+  market is open. The full **CME Globex day, 18:00–17:00 ET** (fixed, not an
+  input), defines the "day": the VWAP and opening-range anchor, the vol
+  profile slots, the daily flatten before the 17:00 maintenance break, and
+  the skip-open / no-new-entry cut-offs. Use a chart with extended-hours
+  (ETH) data, such as NQ1! with the default settings.
+* **Slots**: the day is split into analysis-timeframe slots (5m gives 276
+  slots). For each slot, a ring buffer keeps |log return| for the last *N*
+  days ("sessions" in the inputs), with a running sum, so each update costs
+  O(1).
 * `tod_vol` = the mean |r| of the bar's slot. Until a slot has *Min
   sessions* samples, the all-slot mean |r| is used instead.
 * **`r_norm = r / tod_vol`**, winsorized at ±*Clip*. Every regime module
   uses `r_norm`.
-* The first bar of each session uses `log(close/open)`, so the overnight gap
-  never enters the statistics.
-* Only session bars update any statistic. On full-session (ETH) data, the
-  overnight bars are ignored.
+* The first bar of each day (18:00 ET) uses `log(close/open)`, so the
+  maintenance-break and weekend gaps never enter the statistics.
+* The opening range is the first *OR minutes* after the 18:00 ET open.
 
 ### Module 2: regime detection (all on r_norm)
 
@@ -170,9 +173,9 @@ cancelled when the regime changes. A trigger consumes the setup.
     where no intrabars come back, the script falls back to CLV.
   * *CLV*: volume · ((C−L) − (H−C)) / (H−L) on the 15s bar.
   * True bid/ask delta (footprint) is **not** used; see section 7.
-* No entries outside the session, in the first *N* minutes, in the last
-  *N* minutes. Positions are flattened
-  *N* minutes before the session ends.
+* No entries in the first *N* minutes after the 18:00 ET open or in the
+  last *N* minutes before the 17:00 ET close. Positions are flattened *N*
+  minutes before the 17:00 close.
 
 ### Module 6: risk and position sizing
 
@@ -220,14 +223,15 @@ cancelled when the regime changes. A trigger consumes the setup.
 |---|---|---|
 | Analysis timeframe | 5 | The timeframe every regime and momentum module runs on. It must be ≥ the chart timeframe. |
 
-### 2 · Session window
+### 2 · Trading day
+There is no session input. The day is fixed at the CME Globex day,
+18:00–17:00 America/New_York.
+
 | Input | Default | Meaning |
 |---|---|---|
-| Trading session | 0930-1600 | Session in `HHMM-HHMM` |
-| Session timezone | America/New_York | Timezone for the session |
-| Skip first N minutes | 5 | No entries this long after the open |
-| No new entries in the last N minutes | 10 | Entry cut-off before the close |
-| Flatten N minutes before session end | 1 | Forced exit (0 = first bar outside the session) |
+| Skip first N minutes after the 18:00 ET open | 5 | No entries this long after the daily open |
+| No new entries in the last N minutes before 17:00 ET | 10 | Entry cut-off before the daily close |
+| Flatten N minutes before the 17:00 ET close | 1 | Forced exit before the maintenance break (0 = first bar after the close) |
 
 ### 3 · Time-of-day vol profile
 | Input | Default | Meaning |
@@ -357,7 +361,7 @@ notional · orders fill at the next bar's open.
   chart** (analysis timeframe = 5). Entries then happen on 5m bars, which
   is useful for studying regimes but is not the intended execution.
 * **Warm-up.** Regimes need `max(VR window, ER, spectral N, long vol,
-  TSMOM)` = 64 session bars, which is about one RTH day.
+  TSMOM)` = 64 bars, which is about 5½ hours of Globex trading.
 * **Fills.** Both scripts fill market entries at the next bar's open. Within
   a bar where both the stop and the target could be hit, the indicator
   assumes the stop. TradingView's broker emulator makes its own intrabar
@@ -382,13 +386,13 @@ notional · orders fill at the next bar's open.
 * **One** `request.security` call (a 28-value tuple) and **one**
   `request.security_lower_tf` call.
 * No `ta.*` call runs over thousands of bars. Long windows are kept in
-  **fixed-size arrays**: r_norm ≤ 240, vol percentile ≤ 30 × slots (2,340
-  for RTH 5m), TOD profile = slots × sessions ≤ 288 × 60 = 17,280 elements
-  (the array limit is 100,000).
+  **fixed-size arrays**: r_norm ≤ 240, vol percentile ≤ 30 days × 276 slots
+  = 8,280 values at 5m, TOD profile = slots × days ≤ 288 × 60 = 17,280
+  elements (the array limit is 100,000).
 * The heaviest loop is the DFT: about (bins in band) × N = 21 × 64 ≈ 1.3k
-  multiply-adds per **5m session bar**, using precomputed trig and Hann
-  tables. The percentile loop is ≤ 2,340 iterations per 5m bar. No loop runs
-  per 15s bar.
+  multiply-adds per **5m bar**, using precomputed trig and Hann tables. The
+  percentile loop is ≤ 8,280 iterations per 5m bar (5,520 at the default 20
+  days). No loop runs per 15s bar.
 * The largest history reference is `[1]` (`max_bars_back = 500` is
   declared anyway).
 * Every function with history references or `var` state (`f_sessInfo`,
@@ -445,10 +449,10 @@ notional · orders fill at the next bar's open.
   added to the profile.
 - [x] **Stops from 5m ATR only.** `stopPts` uses `aATR` from the security
   call. No 15s range is used.
-- [x] **Session, skip-open and end-of-day cut-off** gate every
-  entry. Positions are flattened before the session end.
+- [x] **Skip-open and end-of-day cut-off** gate every entry (no session
+  filter by design). Positions are flattened before the 17:00 ET close.
 - [x] **Limits respected.** One security call, one lower-timeframe call,
-  bounded arrays, about 1.3k-operation DFT loops only on 5m session bars,
+  bounded arrays, about 1.3k-operation DFT loops only on 5m bars,
   history references ≤ [1], and history-dependent functions called on every
   bar.
 - [x] **Every input is grouped** (`group =`) and documented in section 3.
