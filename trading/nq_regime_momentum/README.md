@@ -76,23 +76,30 @@ next bar's open, so the live fill will differ by up to one 15-second bar.
 
 ### Module 1: trading day and time-of-day volatility
 
-* There is **no trading-session filter**: the system can trade whenever the
-  market is open. The full **CME Globex day, 18:00–17:00 ET** (fixed, not an
-  input), defines the "day": the VWAP and opening-range anchor, the vol
-  profile slots, the daily flatten before the 17:00 maintenance break, and
-  the skip-open / no-new-entry cut-offs. Use a chart with extended-hours
-  (ETH) data, such as NQ1! with the default settings.
-* **Slots**: the day is split into analysis-timeframe slots (5m gives 276
-  slots). For each slot, a ring buffer keeps |log return| for the last *N*
+* **Session filter is a toggle** (*Use trading session*, default **off**).
+  Whichever mode is active defines the trading day: the VWAP and
+  opening-range anchor, the vol profile slots, the entry window and the
+  daily flatten.
+  * **Off**: no session filter. The trading day is the full **CME Globex
+    day, 18:00–17:00 ET**, and entries are allowed whenever the market is
+    open. Positions are flattened before the 17:00 maintenance break. Use a
+    chart with extended-hours (ETH) data, such as NQ1! with the default
+    settings.
+  * **On**: the *Trading session* input (default 09:30–16:00 ET, NQ RTH) is
+    the trading day. Entries are only taken inside it, bars outside it are
+    ignored by every statistic, and positions are flattened before it ends.
+* **Slots**: the trading day is split into analysis-timeframe slots (5m gives
+  276 slots with the session off, 78 for RTH). For each slot, a ring buffer keeps |log return| for the last *N*
   days ("sessions" in the inputs), with a running sum, so each update costs
   O(1).
 * `tod_vol` = the mean |r| of the bar's slot. Until a slot has *Min
   sessions* samples, the all-slot mean |r| is used instead.
 * **`r_norm = r / tod_vol`**, winsorized at ±*Clip*. Every regime module
   uses `r_norm`.
-* The first bar of each day (18:00 ET) uses `log(close/open)`, so the
-  maintenance-break and weekend gaps never enter the statistics.
-* The opening range is the first *OR minutes* after the 18:00 ET open.
+* The first bar of each trading day uses `log(close/open)`, so the
+  overnight, maintenance-break and weekend gaps never enter the statistics.
+* The opening range is the first *OR minutes* of the trading day: after
+  09:30 with the RTH session on, after 18:00 ET with it off.
 
 ### Module 2: regime detection (all on r_norm)
 
@@ -173,9 +180,9 @@ cancelled when the regime changes. A trigger consumes the setup.
     where no intrabars come back, the script falls back to CLV.
   * *CLV*: volume · ((C−L) − (H−C)) / (H−L) on the 15s bar.
   * True bid/ask delta (footprint) is **not** used; see section 7.
-* No entries in the first *N* minutes after the 18:00 ET open or in the
-  last *N* minutes before the 17:00 ET close. Positions are flattened *N*
-  minutes before the 17:00 close.
+* No entries outside the trading day (only possible with the session on),
+  in its first *N* minutes or in its last *N* minutes. Positions are
+  flattened *N* minutes before it closes.
 
 ### Module 6: risk and position sizing
 
@@ -223,15 +230,15 @@ cancelled when the regime changes. A trigger consumes the setup.
 |---|---|---|
 | Analysis timeframe | 5 | The timeframe every regime and momentum module runs on. It must be ≥ the chart timeframe. |
 
-### 2 · Trading day
-There is no session input. The day is fixed at the CME Globex day,
-18:00–17:00 America/New_York.
-
+### 2 · Trading session / day
 | Input | Default | Meaning |
 |---|---|---|
-| Skip first N minutes after the 18:00 ET open | 5 | No entries this long after the daily open |
-| No new entries in the last N minutes before 17:00 ET | 10 | Entry cut-off before the daily close |
-| Flatten N minutes before the 17:00 ET close | 1 | Forced exit before the maintenance break (0 = first bar after the close) |
+| Use trading session | off | Off: the trading day is the full Globex day, 18:00–17:00 America/New_York (no session filter). On: the session below is the trading day |
+| Trading session | 0930-1600 | Session in `HHMM-HHMM` (used only when the toggle is on) |
+| Session timezone | America/New_York | Timezone for the session (used only when the toggle is on) |
+| Skip first N minutes after the open | 5 | No entries this long after the session start, or after 18:00 ET with the session off |
+| No new entries in the last N minutes | 10 | Entry cut-off before the session end, or before 17:00 ET with the session off |
+| Flatten N minutes before the close | 1 | Forced exit before the session end, or before 17:00 ET with the session off (0 = first bar after the close) |
 
 ### 3 · Time-of-day vol profile
 | Input | Default | Meaning |
@@ -361,7 +368,8 @@ notional · orders fill at the next bar's open.
   chart** (analysis timeframe = 5). Entries then happen on 5m bars, which
   is useful for studying regimes but is not the intended execution.
 * **Warm-up.** Regimes need `max(VR window, ER, spectral N, long vol,
-  TSMOM)` = 64 bars, which is about 5½ hours of Globex trading.
+  TSMOM)` = 64 trading-day bars: about 5½ hours with the session off, or
+  about one RTH day with the RTH session on.
 * **Fills.** Both scripts fill market entries at the next bar's open. Within
   a bar where both the stop and the target could be hit, the indicator
   assumes the stop. TradingView's broker emulator makes its own intrabar
@@ -449,8 +457,8 @@ notional · orders fill at the next bar's open.
   added to the profile.
 - [x] **Stops from 5m ATR only.** `stopPts` uses `aATR` from the security
   call. No 15s range is used.
-- [x] **Skip-open and end-of-day cut-off** gate every entry (no session
-  filter by design). Positions are flattened before the 17:00 ET close.
+- [x] **Optional session filter, skip-open and end-of-day cut-off** gate
+  every entry. Positions are flattened before the trading day closes.
 - [x] **Limits respected.** One security call, one lower-timeframe call,
   bounded arrays, about 1.3k-operation DFT loops only on 5m bars,
   history references ≤ [1], and history-dependent functions called on every

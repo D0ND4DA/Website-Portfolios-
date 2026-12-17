@@ -38,11 +38,11 @@ const string INST_MNQ = "MNQ ($2/pt)"
 
 // Input groups
 const string G_TF   = "1 · Timeframes"
-const string G_SESS = "2 · Trading day (Module 1)"
+const string G_SESS = "2 · Trading session / day (Module 1)"
 
-// Trading day: full CME Globex day for NQ / MNQ (fixed, not an input)
-const string DAY_SESS = "1800-1700"
-const string DAY_TZ   = "America/New_York"
+// Full CME Globex day for NQ / MNQ, used when the session filter is off
+const string GLOBEX_SESS = "1800-1700"
+const string GLOBEX_TZ   = "America/New_York"
 const string G_TOD  = "3 · Time-of-day vol profile (Module 1)"
 const string G_VR   = "4a · Variance ratio (Module 2)"
 const string G_ER   = "4b · Efficiency ratio (Module 2)"
@@ -63,12 +63,21 @@ const string G_VIS  = "11 · Visuals (Module 7)"
 i_tf = input.timeframe("5", "Analysis timeframe", group = G_TF, tooltip = "All regime and momentum modules run on this timeframe, using confirmed bars only. Must be >= the chart timeframe (the chart is meant to be 15S).")
 
 // ─── Inputs: Module 1, session window ───────────────────────────────────────
-// There is no trading-session filter: entries are allowed whenever the market
-// is open. The full CME Globex day (18:00-17:00 ET) is still used as the
-// "day" that anchors the VWAP, the opening range and the time-of-day profile.
-i_skipMin  = input.int(5, "Skip first N minutes after the 18:00 ET open", minval = 0, maxval = 120, group = G_SESS)
-i_noNewMin = input.int(10, "No new entries in the last N minutes before 17:00 ET", minval = 0, maxval = 120, group = G_SESS)
-i_flatMin  = input.int(1, "Flatten N minutes before the 17:00 ET close", minval = 0, maxval = 60, group = G_SESS, tooltip = "Closes positions before the daily maintenance break. 0 = flatten on the first bar after the close.")
+// Session toggle. ON: the session below is the trading day; it anchors the
+// VWAP, the opening range and the time-of-day profile, and entries are only
+// taken inside it. OFF: no session filter; the full CME Globex day
+// (18:00-17:00 ET) is the trading day and entries are allowed whenever the
+// market is open.
+i_useSess  = input.bool(false, "Use trading session", group = G_SESS, tooltip = "Off: trade the full Globex day (18:00-17:00 ET). On: restrict everything to the session below.")
+i_sess     = input.session("0930-1600", "Trading session (HHMM-HHMM)", group = G_SESS, tooltip = "Only used when 'Use trading session' is on. Default: NQ RTH.")
+i_tz       = input.string("America/New_York", "Session timezone", group = G_SESS, tooltip = "Only used when 'Use trading session' is on.")
+i_skipMin  = input.int(5, "Skip first N minutes after the open", minval = 0, maxval = 120, group = G_SESS, tooltip = "Open = session start, or 18:00 ET when the session is off.")
+i_noNewMin = input.int(10, "No new entries in the last N minutes", minval = 0, maxval = 120, group = G_SESS, tooltip = "Before the session end, or 17:00 ET when the session is off.")
+i_flatMin  = input.int(1, "Flatten N minutes before the close", minval = 0, maxval = 60, group = G_SESS, tooltip = "Session end, or 17:00 ET (before the maintenance break) when the session is off. 0 = flatten on the first bar after the close.")
+
+// Active trading day used by every module
+activeSess = i_useSess ? i_sess : GLOBEX_SESS
+activeTz   = i_useSess ? i_tz : GLOBEX_TZ
 
 // ─── Inputs: Module 1, time-of-day vol profile ──────────────────────────────
 i_todSess = input.int(20, "Profile lookback (sessions)", minval = 2, maxval = 60, group = G_TOD, tooltip = "For each 5m slot of the session: mean |log return| over the last N sessions.")
@@ -184,8 +193,8 @@ i_btMode  = input.string(M_ALL, "Sample to trade", options = [M_ALL, M_IS, M_OOS
 
 // ─── Derived constants (computed once) ──────────────────────────────────────
 // Trading-day start/end in minutes after midnight, parsed from "HHMM-HHMM"
-sessStart = int(str.tonumber(str.substring(DAY_SESS, 0, 2))) * 60 + int(str.tonumber(str.substring(DAY_SESS, 2, 4)))
-sessEnd   = int(str.tonumber(str.substring(DAY_SESS, 5, 7))) * 60 + int(str.tonumber(str.substring(DAY_SESS, 7, 9)))
+sessStart = int(str.tonumber(str.substring(activeSess, 0, 2))) * 60 + int(str.tonumber(str.substring(activeSess, 2, 4)))
+sessEnd   = int(str.tonumber(str.substring(activeSess, 5, 7))) * 60 + int(str.tonumber(str.substring(activeSess, 7, 9)))
 // Session length in minutes (a full day if start == end)
 sessLenRaw = (sessEnd - sessStart + 1440) % 1440
 sessLen    = sessLenRaw == 0 ? 1440 : sessLenRaw
@@ -375,8 +384,8 @@ f_regColor(int s) =>
 //   first  — first bar of a session (handles RTH-only data, where the bar
 //            before the open is yesterday's last session bar)
 f_sessInfo() =>
-    bool inS = not na(time(timeframe.period, DAY_SESS, DAY_TZ))
-    int mNow = hour(time, DAY_TZ) * 60 + minute(time, DAY_TZ)
+    bool inS = not na(time(timeframe.period, activeSess, activeTz))
+    int mNow = hour(time, activeTz) * 60 + minute(time, activeTz)
     int mSince = inS ? (mNow - sessStart + 1440) % 1440 : -1
     int prev = nz(mSince[1], -1)
     bool first = inS and (prev < 0 or mSince <= prev)
@@ -663,9 +672,9 @@ if barstate.isfirst
 // =============================================================================
 [cInS, cMin, cFirst] = f_sessInfo()
 
-// Entry window: market open, past the skip period, before the no-new-entry cut-off
+// Entry window: inside the trading day, past the skip period, before the no-new-entry cut-off
 entryWindow = cInS and cMin >= i_skipMin and cMin < sessLen - i_noNewMin
-// Flatten window: market closed, or within i_flatMin of the 17:00 ET close
+// Flatten window: outside the trading day, or within i_flatMin of its close
 flattenNow = not cInS or cMin >= sessLen - i_flatMin
 
 // 15s fast EMA and 15s session VWAP + bands (execution reference levels)
