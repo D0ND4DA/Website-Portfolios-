@@ -17,6 +17,18 @@ export type Category = (typeof categories)[number]
 
 export const projects: Project[] = [
   {
+    id: 'duck-run-2',
+    title: 'Duck Run 2',
+    blurb: 'The duck goes 3D: a three-lane sprint up a canal with a goose in pursuit.',
+    detail:
+      'An endless runner built with Three.js, with every model made in code. Switch lanes, jump logs, duck under gates, and take the ramps to run along the barge roofs. The canal is laid out at random as you go, from patterns designed to always leave a way through.',
+    year: '2026',
+    tags: ['Web'],
+    cover: ['#ff9f86', '#2f9aa6'],
+    image: '/duck-run-2/cover.jpg',
+    link: '/duck-run-2/index.html',
+  },
+  {
     id: 'duck-run',
     title: 'Duck Run',
     blurb: 'One-button arcade game: fly a duck through bamboo over a river at sunrise.',

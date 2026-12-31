@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duck Run 2</title>
+<meta name="claude:search" content="A 3D three-lane endless runner in the style of Subway Surfers. The player swipes or uses arrow keys to steer a mallard duck up a canal at sunrise, switching lanes, jumping logs, sliding under gates and running along barge roofs while a goose gives chase. Collect corn and power-ups; the best score is saved.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#12394a;--paper:#fff4dc;--blue:#0f7fb8;--orange:#f2762e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:linear-gradient(#ff9f86,#ffc49b 34%,#ffdfae 50%);color:var(--ink);font:800 17px/1.4 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,#score,dd{font-family:Chango,"Arial Black",sans-serif;font-weight:400;margin:0;line-height:1.05}
+#hud{position:fixed;top:14px;left:16px;pointer-events:none}
+#score{font-size:40px;color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}
+#corn{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:2px 12px 2px 8px;background:var(--paper);border:3px solid var(--ink);border-radius:14px}
+#corn i{width:12px;height:20px;border-radius:6px;background:#f7c331;border:2px solid var(--ink)}
+#powers div{width:150px;margin-top:8px;font-size:14px;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:1px 10px 7px;position:relative;overflow:hidden}
+#powers i{position:absolute;left:0;bottom:0;height:5px;background:var(--orange)}
+nav{position:fixed;top:14px;right:14px;display:flex;gap:8px}
+button{font:inherit;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:14px;min-height:46px;cursor:pointer;touch-action:manipulation}
+nav button{width:46px;padding:0;display:grid;place-items:center}
+nav svg{width:22px;height:22px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button:hover{background:#fff}button:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+.go{background:var(--orange);width:100%;font-size:19px}.go:hover{background:#ff9150}
+#start{position:fixed;top:9%;left:50%;transform:translateX(-50%);width:min(92vw,560px);text-align:center;pointer-events:none}
+#start h1{font-size:clamp(44px,11vw,64px);color:var(--paper);-webkit-text-stroke:10px var(--ink);paint-order:stroke fill}
+#start p{display:table;margin:10px auto 0;padding:6px 16px;background:var(--paper);border:3px solid var(--ink);border-radius:14px;font-size:16px}
+#play{position:fixed;bottom:7%;left:50%;transform:translateX(-50%);width:min(80vw,280px);min-height:58px;font-size:22px;box-shadow:0 6px 0 var(--ink)}
+.box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);padding:22px;text-align:center;background:var(--paper);border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink)}
+h2{font-size:30px}.box p{margin:8px 0 16px;font-size:16px}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:16px 0}
+dt{font-size:15px}dd{font-size:25px}
+#toast{position:fixed;top:24%;left:0;right:0;text-align:center;font:400 28px/1.1 Chango,"Arial Black",sans-serif;color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none;opacity:0;transition:opacity .25s}
+#toast.on{opacity:1}
+[hidden]{display:none!important}
+@media(max-height:480px){#start{top:3%}#start h1{font-size:38px}#play{bottom:4%;min-height:48px}.box{padding:12px 20px}dl{margin:8px 0}#powers div{margin-top:4px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A duck running up a canal between barges, chased by a goose"></canvas>
+<div id="hud" hidden><div id="score">0</div><div id="corn"><i></i><span id="cornN">0</span></div><div id="powers"></div></div>
+<nav>
+  <button id="pause" aria-label="Pause" title="Pause (P)" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></svg></button>
+  <button id="mute" aria-label="Sound" title="Sound (M)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="on" d="M16 9q3 3 0 6M19 6q6 6 0 12" fill="none"/><path id="off" d="M16 9l6 6M22 9l-6 6" fill="none"/></svg></button>
+</nav>
+<div id="toast" role="status"></div>
+<section id="start"><h1>Duck Run 2</h1><p>Swipe or use the arrow keys: left or right to switch lanes, up to jump, down to duck.</p><p id="startBest" hidden></p></section>
+<button id="play" class="go">Run</button>
+<section id="paused" class="box" hidden><h2>Paused</h2><p>The goose is waiting too.</p><button id="resume" class="go">Keep running</button></section>
+<section id="over" class="box" hidden aria-live="polite">
+  <h2 id="overTitle"></h2>
+  <dl><div><dt>Score</dt><dd id="fScore"></dd></div><div><dt>Corn</dt><dd id="fCorn"></dd></div><div><dt>Best</dt><dd id="fBest"></dd></div></dl>
+  <p id="note"></p><button id="again" class="go">Run again</button>
+</section>
+<section id="fail" class="box" hidden><h2>Can't draw the canal</h2><p>This game needs 3D graphics (WebGL) and a connection to load them. Try reloading, or another browser.</p></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ---------- tuning (world units and seconds) ---------- */
+const LANES = [-2.6, 0, 2.6], TOP = 2.9, RAMP = 6, VIEW = 135, STEP = 1 / 120;
+const GRAVITY = 38, JUMP = 14.2, SLIDE = .65, SIDE_SPEED = 17;
+const speedAt = t => Math.min(30, 13 + t * .15);
+const POWERS = { magnet: ['Corn magnet', 10], double: ['Double score', 12], bubble: ['Bubble shield', 15] };
+
+let best = 0, sound = true, G;
+try { best = +localStorage.getItem('duckrun2-best') || 0; sound = localStorage.getItem('duckrun2-sound') !== 'off'; } catch {}
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+// G is plain JSON. p is the duck; p.d is how far it has run. ents are everything on the water.
+const fresh = () => ({
+  mode: 'ready', t: 0, score: 0, corn: 0, stumble: 0, goose: 5, deadT: 0, why: '', isBest: false, next: 42, seg: 0, id: 0, power: {}, ents: [],
+  p: { d: 0, x: 0, lane: 1, from: 1, y: 0, vy: 0, slide: 0, buf: 0, safe: 0, trip: 0, ground: 0 },
+});
+
+/* ---------- sound ---------- */
+let ac;
+function tone(from, to, len, type = 'sine', vol = .1, delay = 0) {
+  if (!sound) return;
+  try {
+    ac ||= new AudioContext();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len);
+  } catch {}
+}
+const quack = (n = 1) => { for (let i = 0; i < n; i++) tone(420 - i * 30, 240, .14, 'sawtooth', .08, i * .16); };
+const honk = () => { tone(300, 210, .2, 'square', .05); tone(320, 190, .28, 'square', .05, .24); };
+
+/* ---------- track ---------- */
+const add = (k, lane, s, o) => G.ents.push({ id: ++G.id, k, lane, s, ...o });
+const rnd = n => Math.floor(Math.random() * n), chance = p => Math.random() < p;
+const mix = a => a.map(v => [Math.random(), v]).sort((m, n) => m[0] - n[0]).map(v => v[1]);
+const LENS = [8, 14, 20];
+const boat = (lane, s, len, o) => add('boat', lane, s, { len, hue: rnd(3), ...o });
+const corn = (lane, s, n, y = .9, gap = 2.2) => { for (let i = 0; i < n; i++) add('corn', lane, s + i * gap, { y }); };
+function cornOver(lane, s) { for (let i = -2; i <= 2; i++) add('corn', lane, s + i * 2, { y: 1 + 2.2 * (1 - i * i / 4.6) }); }
+// Every pattern can be cleared from any lane; each returns its length.
+const PATTERNS = {
+  hurdles(s, v) {
+    const rows = 1 + rnd(3), gap = v * .9 + 3;
+    for (let r = 0; r < rows; r++) {
+      const at = s + r * gap, lucky = rnd(3);
+      LANES.forEach((_, l) => {
+        const k = ['log', 'gate', 'log', ''][rnd(4)];
+        if (k) add(k, l, at);
+        if (l === lucky) k === 'log' ? cornOver(l, at) : corn(l, at - 4, 5, k ? .6 : .9);
+      });
+    }
+    return (rows - 1) * gap;
+  },
+  alley(s, v) {
+    const free = rnd(3), len = LENS[1 + rnd(2)];
+    LANES.forEach((_, l) => l !== free && boat(l, s + rnd(4), len));
+    corn(free, s, Math.floor(len / 2.2));
+    if (v > 17 && chance(.5)) add(chance(.5) ? 'log' : 'gate', free, s + len + 5);
+    return len + 8;
+  },
+  roofs(s, v) {
+    const a = rnd(3), b = a === 1 ? (chance(.5) ? 0 : 2) : 1, c = 3 - a - b, hop = s + 11;
+    boat(a, s, 20, { ramp: true }); boat(b, hop, 20);
+    for (let i = 0; i < 4; i++) add('corn', a, s - RAMP + 1 + i * 1.6, { y: .9 + (1 + i * 1.6) / RAMP * TOP });
+    corn(a, s + 2, 5, TOP + .9); corn(b, hop + 8, 6, TOP + .9);
+    if (chance(.5)) boat(c, s, 14); else add('gate', c, s + 4);
+    return 34;
+  },
+  slalom(s, v) {
+    const gap = v * .75 + 9, order = mix([0, 1, 2]);
+    order.forEach((l, i) => { boat(l, s + i * gap, 8); corn(order[(i + 1) % 3], s + i * gap - 1, 4); if (v > 19) add('log', order[(i + 2) % 3], s + i * gap + 3); });
+    return gap * 2 + 8;
+  },
+  oncoming(s, v) {
+    const l = mix([0, 1, 2]);
+    add('boat', l[0], s, { len: 14, mv: true, hue: 3 });
+    if (v > 18) add('boat', l[1], s + 8, { len: 14, mv: true, hue: 3 });
+    corn(l[2], s - 2, 9);
+    return 58; // clear water behind, so oncoming barges never pass through anything
+  },
+};
+function extend() {
+  const v = speedAt(G.t);
+  while (G.next < G.p.d + VIEW + 20) {
+    const names = G.seg < 2 ? ['hurdles', 'alley'] : Object.keys(PATTERNS);
+    let n; do n = names[rnd(names.length)]; while (n === G.last && names.length > 2);
+    G.last = n; G.seg++;
+    G.next += PATTERNS[n](G.next, v) + v * .8 + 8 + (n === 'roofs' ? 4 : 0);
+    if (G.seg % 4 === 0) { add(mix(Object.keys(POWERS))[0], rnd(3), G.next, { y: 1.1 }); G.next += v * .5 + 4; }
+    G.next += RAMP;
+  }
+}
+// Oncoming barges are placed so they are exactly at e.s when the duck gets there.
+const at = (e, d) => e.mv ? e.s + (e.s - d) * .35 : e.s;
+
+/* ---------- duck physics: only touches p, so it can be simulated ahead ---------- */
+function act(p, a) {
+  if (a === 'left' || a === 'right') {
+    const l = p.lane + (a === 'left' ? -1 : 1);
+    if (l < 0 || l > 2) return false;
+    p.from = p.lane; p.lane = l;
+  } else if (a === 'up') p.buf = .16;
+  else { p.slide = SLIDE; p.buf = 0; if (p.y > p.ground + .05) p.vy = -26; }
+  return true;
+}
+function move(p, ents, v, dt) {
+  p.d += v * dt;
+  p.x += Math.max(-SIDE_SPEED * dt, Math.min(SIDE_SPEED * dt, LANES[p.lane] - p.x));
+  p.safe = Math.max(0, p.safe - dt); p.slide = Math.max(0, p.slide - dt); p.buf = Math.max(0, p.buf - dt);
+  let hit = null, ground = 0;
+  for (const e of ents) {
+    const dx = Math.abs(p.x - LANES[e.lane]), z = p.d - at(e, p.d); // z > 0 once past its front
+    if (e.k === 'boat') {
+      if (dx > 1.5) continue;
+      const ramp = e.ramp && z > -RAMP && z <= 0 ? TOP * (1 + z / RAMP) : 0;
+      if (ramp) { if (p.y >= ramp - .7) ground = Math.max(ground, ramp); else if (!p.safe) hit = { how: 'bump', e }; }
+      else if (z > -.4 && z < e.len + .4) {
+        if (p.y >= TOP - .6) { if (z < e.len + .2) ground = Math.max(ground, TOP); }
+        else if (z < .8 && dx < 1.1) hit = { how: 'crash', e };
+        else if (!p.safe) hit = { how: 'bump', e };
+      }
+    } else if (e.k === 'log') {
+      if (dx < 1.3 && Math.abs(z) < .45 && p.y < .7 && p.trip !== e.id) { p.trip = e.id; hit ||= { how: 'trip', e }; }
+    } else if (e.k === 'gate' && dx < 1.35 && Math.abs(z) < .4 && p.y < 3.4 && p.y + (p.slide ? .8 : 1.7) > 1.15) hit = { how: 'crash', e };
+  }
+  const onFloor = p.y <= ground + .02 && p.vy <= 0;
+  if (onFloor) { p.y = ground; p.vy = 0; if (p.buf) { p.vy = JUMP; p.buf = p.slide = 0; p.jumped = true; } }
+  if (!onFloor || p.vy > 0) {
+    p.vy -= GRAVITY * dt; p.y += p.vy * dt;
+    if (p.y <= ground && p.vy < 0) { p.y = ground; p.vy = 0; p.landed = true; }
+  }
+  p.ground = ground;
+  return hit;
+}
+
+/* ---------- game ---------- */
+const solid = e => e.k === 'boat' || e.k === 'log' || e.k === 'gate';
+function begin() {
+  if (G.mode === 'over') G = fresh();
+  if (G.mode !== 'ready') return;
+  G.mode = 'run'; honk(); extend(); ui();
+}
+function input(a) {
+  if (G.mode !== 'run') return;
+  if (act(G.p, a)) { if (a === 'left' || a === 'right') tone(500, 640, .06, 'triangle', .05); else if (a === 'down') tone(300, 150, .16, 'triangle'); }
+}
+function end(why) {
+  G.mode = 'dead'; G.why = why; G.deadT = 0; G.p.vy = 7; quack(3);
+  burst(G.p.x, G.p.y + 1, 0, 0xfff4dc, 16);
+}
+function hurt(hit) {
+  const p = G.p;
+  if (G.power.bubble) {
+    if (hit.how === 'bump') p.lane = p.from;
+    else G.ents = G.ents.filter(e => e !== hit.e);
+    delete G.power.bubble; p.safe = .5; toast('Bubble popped'); tone(700, 200, .25);
+    burst(p.x, p.y + 1, 0, 0xbdf0f2, 20); return;
+  }
+  if (hit.how === 'crash') return end(hit.e.k === 'gate' ? 'Clonked by a gate. Swipe down to duck under them.' : hit.e.mv ? 'Flattened by an oncoming barge.' : 'Beak first into a barge.');
+  if (hit.how === 'bump') { p.lane = p.from; p.safe = .45; }
+  if (G.stumble > 0) return end('The goose got you. Two stumbles in a row and it catches up.');
+  G.stumble = 6; honk(); tone(160, 70, .15, 'square', .08);
+  toast(hit.how === 'trip' ? 'Tripped!' : 'Bonk!');
+  burst(p.x, p.y + .6, 0, 0xfff4dc, 8);
+}
+function step(dt) {
+  if (G.mode === 'dead') {
+    G.deadT += dt; G.p.vy -= 22 * dt; G.p.y = Math.max(G.p.ground, G.p.y + G.p.vy * dt);
+    G.goose += ((G.deadT > .3 ? 1.7 : 3) - G.goose) * dt * 5;
+    if (G.deadT > 1.3) {
+      G.mode = 'over'; G.isBest = Math.floor(G.score) > best;
+      if (G.isBest) save('duckrun2-best', best = Math.floor(G.score));
+      ui();
+    }
+    return;
+  }
+  if (G.mode !== 'run') return;
+  const p = G.p, v = speedAt(G.t += dt), mult = G.power.double ? 2 : 1;
+  G.score += v * dt * mult;
+  G.stumble = Math.max(0, G.stumble - dt);
+  const chase = G.stumble > 0 ? 2.7 : G.t < 2 ? 4.2 : 12;
+  G.goose += (chase - G.goose) * dt * (G.stumble > 0 ? 5 : 1.2);
+  for (const k in G.power) if ((G.power[k] -= dt) <= 0) delete G.power[k];
+  const hit = move(p, G.ents, v, dt);
+  if (p.jumped) { p.jumped = false; tone(330, 620, .14, 'triangle'); if (p.y < .5) burst(p.x, .2, 0, 0xc9f0ee, 7); }
+  if (p.landed) { p.landed = false; if (p.y < .1) burst(p.x, .2, 0, 0xc9f0ee, 7); }
+  G.ents = G.ents.filter(e => {
+    const z = at(e, p.d) - p.d;
+    if (z + (e.len || 0) < -14) return false;
+    if (solid(e)) return true;
+    const near = Math.abs(z) < 1 && Math.abs(p.x - LANES[e.lane]) < 1.1 && Math.abs(p.y + .8 - e.y) < 1.4;
+    if (e.k === 'corn') {
+      if (e.fly || (G.power.magnet && z < 12 && z > -1)) e.fly = (e.fly || 0) + dt * 4;
+      if (!near && !(e.fly >= 1)) return true;
+      G.corn++; G.score += 5 * mult; tone(900 + (G.corn % 6) * 90, 1500, .08, 'sine', .06);
+      return false;
+    }
+    if (!near) return true;
+    G.power[e.k] = POWERS[e.k][1]; toast(POWERS[e.k][0]);
+    [523, 659, 784].forEach((f, i) => tone(f, f * 1.01, .16, 'triangle', .1, i * .07));
+    return false;
+  });
+  if (hit) hurt(hit);
+  extend();
+}
+
+/* ---------- 3D ---------- */
+const T = self.THREE;
+let R, scene, cam, mat, duck, goose, water, walk, bubble, shadow;
+const meshes = new Map(), props = new Map(), GEO = {}, bits = [];
+const box = (c, x, y, z, w, h, d, rx, ry, rz) => [new T.BoxGeometry(w, h, d), c, x, y, z, 1, 1, 1, rx, ry, rz];
+const ball = (c, x, y, z, a, b, d, n = 1) => [new T.IcosahedronGeometry(1, n), c, x, y, z, a, b, d];
+const rod = (c, x, y, z, r, h, rx, ry, rz, r2 = r, n = 8) => [new T.CylinderGeometry(r2, r, h, n), c, x, y, z, 1, 1, 1, rx, ry, rz];
+// Merge coloured parts into one faceted geometry, so each object is a single draw.
+function bake(parts) {
+  const pos = [], col = [], m = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color();
+  for (const [g, color, x, y, z, a = 1, b = 1, d = 1, rx = 0, ry = 0, rz = 0] of parts) {
+    const n = g.index ? g.toNonIndexed() : g;
+    n.applyMatrix4(m.compose(new T.Vector3(x, y, z), q.setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(a, b, d)));
+    pos.push(...n.attributes.position.array); c.set(color);
+    for (let i = n.attributes.position.count; i--;) col.push(c.r, c.g, c.b);
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  out.computeVertexNormals(); return out;
+}
+const mesh = g => new T.Mesh(g, mat);
+const part = (parts, x = 0, y = 0, z = 0) => { const m = mesh(bake(parts)); m.position.set(x, y, z); return m; };
+
+function barge(len, hue) {
+  const [cab, trim] = [['#e8695a', '#fff4dc'], ['#f0b23c', '#7a4b2c'], ['#8a5a86', '#ffd9a8'], ['#c9302f', '#f7c331']][hue], P = [];
+  P.push(box('#3a4a58', 0, .4, -len / 2, 2.3, .9, len), box(trim, 0, .92, -len / 2, 2.4, .16, len));
+  P.push(box(cab, 0, 1.75, -len / 2, 2.04, 1.6, len - .5), box('#d9b887', 0, 2.75, -len / 2, 2.4, .3, len));
+  for (let z = 1; z < len; z += 1.5) P.push(box('#b98f5d', 0, 2.905, -z, 2.4, .03, .1));
+  for (let z = 1.6; z < len - 1; z += 2.4) for (const s of [-1, 1]) P.push(box('#ffe9b0', s * 1.03, 1.85, -z, .06, .7, 1.1), box('#12394a', s * 1.02, 1.85, -z, .05, .86, 1.26));
+  if (hue === 3) for (const s of [-1, 1]) // painted eyes on oncoming barges
+    P.push(ball('#fff', s * .55, 1.85, -.2, .4, .42, .12), ball('#12394a', s * .5, 1.8, -.08, .2, .22, .1), box('#12394a', s * .55, 2.32, -.14, .8, .14, .12, 0, 0, s * .35), box('#fff4dc', 0, 1.15, -.18, 1.3, .16, .1));
+  else P.push(box('#12394a', 0, 1.7, -.23, .92, 1.5, .06), box(trim, 0, 1.65, -.2, .74, 1.34, .06), rod('#f7c331', .22, 1.65, -.14, .05, .08, Math.PI / 2), ...[-1, 1].map(s => rod('#2c3a45', s * .78, .55, .06, .3, .16, Math.PI / 2)));
+  return bake(P);
+}
+function buildGeo() {
+  for (const l of LENS) for (let h = 0; h < 4; h++) GEO['boat' + l + h] = barge(l, h);
+  const slope = Math.hypot(RAMP, TOP), ang = Math.atan2(TOP, RAMP), ramp = [box('#d9b887', 0, TOP / 2 - .12, RAMP / 2, 2.2, .24, slope, ang)];
+  for (let i = 1; i < 8; i++) ramp.push(box('#f2762e', 0, TOP * i / 8 + .02, RAMP * (1 - i / 8), 2.2, .06, .16, ang));
+  for (const s of [-1, 1]) for (const f of [.35, .7]) ramp.push(rod('#7a4b2c', s * .9, TOP * f / 2, RAMP * (1 - f), .1, TOP * f));
+  GEO.ramp = bake(ramp);
+  GEO.log = bake([rod('#8a5a3a', 0, .42, 0, .42, 2.2, 0, 0, Math.PI / 2), ...[-1, 1].map(s => rod('#ecc894', s * 1.11, .42, 0, .33, .03, 0, 0, Math.PI / 2)), rod('#6d452b', .4, .9, 0, .1, .4, 0, 0, -.4), ball('#5fae48', .54, 1.13, 0, .24, .12, .2)]);
+  const gate = [];
+  for (const s of [-1, 1]) { gate.push(rod('#62ab42', s * 1.2, 1.9, 0, .12, 3.8)); for (const y of [.8, 1.6, 2.8]) gate.push(rod('#2f7d3c', s * 1.2, y, 0, .16, .1)); }
+  gate.push(rod('#62ab42', 0, 3.6, 0, .13, 2.8, 0, 0, Math.PI / 2), box('#e8413a', 0, 2.35, 0, 2.2, 2.1, .12), box('#fff4dc', 0, 1.4, 0, 2.2, .16, .16));
+  gate.push(box('#fff4dc', 0, 2.75, .08, .3, .9, .06), box('#fff4dc', -.24, 2.2, .08, .26, .75, .06, 0, 0, .75), box('#fff4dc', .24, 2.2, .08, .26, .75, .06, 0, 0, -.75)); // down arrow
+  GEO.gate = bake(gate);
+  GEO.corn = bake([rod('#f7c331', 0, .06, 0, .2, .5, 0, 0, 0, .14), ball('#ffdf6b', 0, .32, 0, .15, .16, .15, 0), ...[-1, 1].map(s => ball('#4e9e3f', s * .17, -.2, 0, .1, .3, .14, 0))]);
+  GEO.magnet = bake([box('#e8413a', 0, .4, 0, 1, .34, .34), ...[-1, 1].flatMap(s => [box('#e8413a', s * .34, .05, 0, .32, .6, .34), box('#fff', s * .34, -.35, 0, .32, .26, .34)])]);
+  GEO.double = bake([ball('#f7c331', 0, 0, 0, .62, .62, .2), ...[-1, 1].map(s => box('#12394a', -.22, 0, 0, .1, .55, .46, 0, 0, s * .7)), box('#12394a', .22, .22, 0, .3, .1, .46), box('#12394a', .33, .1, 0, .1, .24, .46), box('#12394a', .22, 0, 0, .3, .1, .46), box('#12394a', .11, -.12, 0, .1, .24, .46), box('#12394a', .22, -.24, 0, .3, .1, .46)]);
+  GEO.bubble = bake([ball('#8fe0e6', 0, 0, 0, .55, .55, .55, 2), ball('#fff', -.2, .24, .38, .14, .14, .14)]);
+  // canal-side scenery
+  const house = (wall, roof, h, w) => {
+    const P = [box(wall, 0, h / 2, 0, 5, h, w), box('#7a4b2c', 0, .3, 0, 5.1, .6, w + .1), rod(roof, 0, h + .9, 0, 5.2, 1.9, 0, Math.PI / 4, 0, 1.6, 4), box('#12394a', 2.5, 1.2, w * .28, .1, 2.2, 1.2), box(roof, 3, 2.6, 0, 1.3, .16, w, 0, 0, -.25)];
+    for (let y = 3.6; y < h - .6; y += 2.2) for (const z of [-.28, .1, .36]) P.push(box('#ffe9b0', 2.52, y, z * w, .1, 1.1, 1), box('#7a4b2c', 2.5, y, z * w, .08, 1.35, 1.25), box('#ffe9b0', z * 4, y, w / 2, 1, 1.1, .1));
+    P.push(ball('#f2762e', 3.4, 2, w * .38, .3, .38, .3)); return bake(P);
+  };
+  GEO.prop0 = house('#f7d9b0', '#2f7f8c', 6, 6.4); GEO.prop1 = house('#ef8f78', '#54476b', 7.4, 6); GEO.prop2 = house('#a9cfc4', '#b4483f', 4.8, 6.6);
+  const cane = [];
+  for (const [x, z, h, lean] of [[0, 0, 9, .05], [1, 1.2, 7, -.08], [-1, 1.4, 8, .1], [.4, -1.5, 10, -.04], [-1.2, -1, 6.5, .02]]) {
+    cane.push(rod('#7fc04a', x, h / 2, z, .2, h, 0, 0, lean, .15, 6));
+    for (let y = 1.2; y < h; y += 1.3) cane.push(rod('#3b8a3f', x - (y - h / 2) * lean, y, z, .23, .1, 0, 0, 0, .23, 6));
+    for (let i = 0; i < 4; i++) cane.push(ball(i % 2 ? '#3b8a3f' : '#5fae48', x + Math.cos(i * 2 + h) * .8 - lean * h / 2, h * (.55 + i * .13), z + Math.sin(i * 2 + h) * .8, .9, .24, .5, 0));
+  }
+  GEO.prop3 = bake(cane);
+  GEO.post = bake([rod('#5b4636', 0, 1.6, 0, .11, 3.2), box('#5b4636', .35, 3.1, 0, .8, .1, .1), ball('#ffb23e', .65, 2.65, 0, .3, .38, .3), box('#c9302f', .65, 3, 0, .3, .1, .3)]);
+  const str = [];
+  for (let i = -6; i <= 6; i++) { const y = 7.4 + i * i * .055; str.push(ball(['#e8413a', '#f7c331', '#fff4dc'][mod(i, 3)], i, y, 0, .28, .36, .28), box('#5b4636', i, y + .42, 0, 1.05, .05, .05, 0, 0, i * .11)); }
+  for (const s of [-1, 1]) str.push(rod('#5b4636', s * 6.4, 5, 0, .14, 10));
+  GEO.string = bake(str);
+}
+const mod = (a, b) => ((a % b) + b) % b;
+function bird(kind) {
+  const g = new T.Group(), D = kind === 'duck', w = D ? '#d8c6a6' : '#ffffff', foot = '#f2901e';
+  g.body = part([ball(w, 0, 0, 0, .52, .46, .74, 2), ball(D ? '#8f4f2e' : '#ffffff', 0, .04, -.34, .45, .41, .46, 2), rod('#fff4dc', 0, .3, .78, .3, .62, .95, 0, 0, .05, 6), ...(D ? [box('#2c3a45', 0, .47, .56, .13, .1, .34, -.5), box('#2c3a45', 0, .6, .68, .13, .2, .1, .3)] : [])], 0, .82, 0);
+  const n = D ? .42 : .95;
+  g.head = part([rod(D ? '#fff4dc' : '#ffffff', 0, n * .4 - .1, 0, D ? .27 : .17, n, 0, 0, 0, D ? .25 : .15), ball(D ? '#1c8a5a' : '#ffffff', 0, n, -.06, D ? .36 : .28, D ? .37 : .27, .38, 2),
+    ball(D ? '#f7c331' : foot, 0, n - .08, -.55, .19, .07, .32), ...[-1, 1].flatMap(s => [ball('#fff', s * (D ? .27 : .2), n + .1, -.26, .1, .12, .1), ball('#12394a', s * (D ? .31 : .24), n + .1, -.32, .06, .07, .06), ...(D ? [] : [box('#12394a', s * .2, n + .19, -.31, .09, .05, .14, .3, 0, s * .4)])])], 0, 1.12, -.48);
+  if (D) g.head.add(g.scarf = part([box('#e8413a', 0, 0, 0, .6, .15, .58), box('#e8413a', .12, .02, .5, .17, .06, .6), box('#c22f2a', -.1, .02, .46, .17, .06, .5)], 0, .06, 0));
+  g.wings = [-1, 1].map(s => { const m = part([ball(D ? '#8c7a66' : '#f1eee6', s * .12, -.06, .12, .13, .3, .54), ...(D ? [ball('#3d6fd1', s * .17, -.12, .3, .1, .17, .18)] : [ball('#5a6470', s * .13, -.1, .5, .1, .16, .22)])], s * .44, .94, 0); g.add(m); return m; });
+  g.feet = [-1, 1].map(s => { const m = part([rod(foot, 0, -.2, 0, .06, .42), box(foot, 0, -.41, -.12, .3, .07, .4)], s * .22, .47, .06); g.add(m); return m; });
+  g.add(g.body, g.head); return g;
+}
+function canvasTex(w, h, paint, rx, ry) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'));
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t;
+}
+function build() {
+  // Curve the whole world down towards the horizon.
+  T.ShaderChunk.project_vertex = T.ShaderChunk.project_vertex.replace('gl_Position =', 'mvPosition.y -= mvPosition.z * mvPosition.z * .0011;\n\tgl_Position =');
+  R = new T.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true });
+  scene = new T.Scene(); scene.fog = new T.Fog(0xffd3a4, 55, VIEW);
+  cam = new T.PerspectiveCamera(60, 1, .1, 260);
+  mat = new T.MeshLambertMaterial({ vertexColors: true });
+  scene.add(new T.HemisphereLight(0xfff3e2, 0x8a9aa8, .78));
+  const sun = new T.DirectionalLight(0xffe2b8, .5); sun.position.set(-4, 9, 7); scene.add(sun);
+  const flat = (geo, color, o) => new T.Mesh(geo, new T.MeshBasicMaterial({ color, fog: false, ...o }));
+  for (const [r, o, z] of [[44, .35, -202], [35, .5, -201], [26, 1, -200]]) { const m = flat(new T.CircleGeometry(r, 48), 0xfff1cf, { transparent: o < 1, opacity: o }); m.position.set(-6, 62, z); scene.add(m); }
+  [['#f4a88c', 15, 50, -190, 1], ['#dd9088', 10, 46, -185, 5]].forEach(([color, amp, y, z, seed]) => {
+    const s = new T.Shape(); s.moveTo(-220, -70);
+    for (let i = -220; i <= 220; i += 5) s.lineTo(i, amp * (Math.sin(i / 26 + seed) + .5 * Math.sin(i / 11 + seed)) - (Math.abs(i) < 30 ? (30 - Math.abs(i)) * .3 : 0));
+    s.lineTo(220, -70); const m = flat(new T.ShapeGeometry(s), color); m.position.set(0, y - 13, z); scene.add(m);
+  });
+  water = new T.Mesh(new T.PlaneGeometry(12, 170, 1, 60).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: canvasTex(256, 256, x => {
+    x.fillStyle = '#2f9aa6'; x.fillRect(0, 0, 256, 256); x.lineCap = 'round'; x.lineWidth = 5;
+    for (let i = 0; i < 26; i++) { const a = mod(i * 97, 230), b = mod(i * 61, 246) + 5; x.strokeStyle = i % 3 ? '#4fb4ba' : '#a5dedb'; x.beginPath(); x.moveTo(a, b); x.lineTo(a + 14 + i % 4 * 5, b); x.stroke(); }
+    x.fillStyle = '#ffffff22'; x.fillRect(80, 0, 4, 256); x.fillRect(172, 0, 4, 256); // faint lane lines
+  }, 1, 14.2) }));
+  water.position.z = -73; scene.add(water);
+  const plank = canvasTex(64, 128, x => { for (let i = 0; i < 4; i++) { x.fillStyle = ['#c99c69', '#bd8f5d', '#d0a673', '#b98a58'][i]; x.fillRect(0, i * 32, 64, 32); x.fillStyle = '#8a623d'; x.fillRect(0, i * 32, 64, 3); } }, 1, 40);
+  const grass = canvasTex(128, 128, x => { x.fillStyle = '#9dbb62'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#89aa55'; x.fillRect(0, 0, 128, 64); }, 1, 14);
+  walk = [plank, grass];
+  for (const s of [-1, 1]) {
+    const m = (geo, o, x, y) => { const k = new T.Mesh(geo, new T.MeshBasicMaterial(o)); k.position.set(x * s, y, -73); scene.add(k); };
+    m(new T.PlaneGeometry(3, 170, 1, 60).rotateX(-Math.PI / 2), { map: plank }, 6.2, .7);
+    m(new T.BoxGeometry(.5, .9, 170, 1, 1, 60), { color: 0x7a5236 }, 4.8, .3);
+    m(new T.PlaneGeometry(60, 170, 1, 60).rotateX(-Math.PI / 2), { map: grass }, 37.6, .6);
+  }
+  buildGeo();
+  duck = bird('duck'); goose = bird('goose'); goose.scale.setScalar(1.05); scene.add(duck, goose);
+  bubble = new T.Mesh(new T.IcosahedronGeometry(1.25, 3), new T.MeshLambertMaterial({ color: 0xbdf0f2, transparent: true, opacity: .38, depthWrite: false })); scene.add(bubble);
+  shadow = new T.Mesh(new T.CircleGeometry(.62, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x0b3340, transparent: true, opacity: .32, depthWrite: false })); scene.add(shadow);
+  GEO.bit = new T.IcosahedronGeometry(.13, 0);
+}
+function burst(x, y, z, color, n) {
+  if (calm.matches || !scene) return;
+  const m = new T.MeshBasicMaterial({ color });
+  for (let i = 0; i < n; i++) { const b = new T.Mesh(GEO.bit, m); b.position.set(x, y, z); b.v = [(Math.random() - .5) * 7, 2 + Math.random() * 5, Math.random() * 6]; b.life = .7; scene.add(b); bits.push(b); }
+}
+function animate(b, run, t, sliding, air) {
+  const k = t * run;
+  b.feet.forEach((f, i) => { f.rotation.x = air ? .7 : Math.sin(k + i * Math.PI) * 1.05; f.visible = !sliding; });
+  b.wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.z = s * (air ? 1.2 + Math.sin(t * 38) * .55 : sliding ? .2 : .25 + Math.sin(k * 2) * .1); });
+  b.body.rotation.z = air ? 0 : Math.sin(k) * .09; b.body.rotation.x = air ? .18 : 0;
+  b.head.position.z = -.48 + (sliding ? -.3 : Math.sin(k * 2) * .05); b.head.position.y = sliding ? .72 : 1.12;
+  if (b.scarf) b.scarf.rotation.x = .12 + Math.sin(t * 16) * .1;
+}
+let clock = 0, camX = 0, camY = 0;
+function render(dt) {
+  clock += dt;
+  const p = G.p, m = G.mode, live = m === 'run' || m === 'ready';
+  const near = new Set();
+  for (const e of G.ents) {
+    const z = p.d - at(e, p.d); if (z < -VIEW) continue;
+    near.add(e.id); let o = meshes.get(e.id);
+    if (!o) {
+      o = mesh(GEO[e.k === 'boat' ? 'boat' + e.len + e.hue : e.k]);
+      if (e.ramp) o.add(mesh(GEO.ramp));
+      scene.add(o); meshes.set(e.id, o);
+    }
+    o.position.set(LANES[e.lane], e.y || (e.k === 'boat' && !calm.matches ? Math.sin(clock * 2 + e.id) * .03 : 0), z);
+    if (e.y) {
+      o.rotation.y = clock * 2.6 + e.s * .15; if (e.k !== 'corn') { o.position.y += Math.sin(clock * 4) * .12; o.scale.setScalar(1.15); }
+      if (e.fly) o.position.lerp(duck.position.clone().setY(p.y + .9), Math.min(1, e.fly));
+    }
+  }
+  for (const [id, o] of meshes) if (!near.has(id)) { scene.remove(o); meshes.delete(id); }
+  // scenery slots, chosen by index so they are the same every time
+  const i0 = Math.floor((p.d - 16) / 9), i1 = Math.floor((p.d + VIEW) / 9);
+  for (let i = i0; i <= i1; i++) if (!props.has(i)) {
+    const g = new T.Group();
+    for (const s of [-1, 1]) {
+      const h = mod(Math.sin(i * 12.9 + s * 4.1) * 4375.5, 1), kind = mod(i + (s > 0 ? 1 : 0), 3) === 2 ? 3 : Math.floor(h * 3);
+      const o = mesh(GEO['prop' + kind]); o.position.set(s * (kind === 3 ? 9.4 : 11.6), .6, 0); o.rotation.y = s > 0 ? Math.PI : 0; g.add(o);
+      if (i % 2) { const l = mesh(GEO.post); l.position.set(s * 5.3, .6, 4.5); l.rotation.y = s > 0 ? Math.PI : 0; g.add(l); }
+    }
+    if (mod(i, 7) === 3) { const l = mesh(GEO.string); l.position.z = -4.5; g.add(l); }
+    scene.add(g); props.set(i, g);
+  }
+  for (const [i, g] of props) if (i < i0 || i > i1) { scene.remove(g); props.delete(i); } else g.position.z = p.d - i * 9;
+  const wob = calm.matches ? 0 : clock * .02;
+  water.material.map.offset.y = mod(p.d / 170 * 14.2 + wob, 1); walk[0].offset.y = mod(p.d / 170 * 40, 1); walk[1].offset.y = mod(p.d / 170 * 14, 1);
+  // birds
+  const dead = m === 'dead' || m === 'over', air = p.y > p.ground + .08, sliding = p.slide > 0 && !air && m !== 'ready';
+  duck.position.set(p.x, p.y, 0);
+  if (m !== 'paused') {
+    if (dead) { duck.rotation.set(Math.min(1.5, G.deadT * 5), 0, 0); duck.wings.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * 1.4); }
+    else {
+      const lean = LANES[p.lane] - p.x; duck.rotation.set(sliding ? -.1 : 0, m === 'ready' ? -2.5 : -lean * .24, -lean * .12);
+      if (m === 'ready') { animate(duck, calm.matches ? 0 : 5, clock, false, false); duck.feet.forEach(f => f.rotation.x = 0); }
+      else animate(duck, 17, clock, sliding, air);
+    }
+    animate(goose, live || dead ? 16 : 0, clock, false, G.stumble > 0);
+  }
+  duck.scale.y = sliding ? .72 : 1;
+  goose.position.set(m === 'ready' ? 1.7 : dead ? p.x + .25 : goose.position.x + (p.x + 1.15 - goose.position.x) * Math.min(1, dt * 7), 0, m === 'ready' ? 2.6 : G.goose);
+  goose.position.y += ((dead ? p.ground : 0) - goose.position.y);
+  goose.visible = m === 'ready' ? false : G.goose < 9;
+  shadow.position.set(p.x, p.ground + .05, 0); shadow.scale.setScalar(Math.max(.45, 1 - (p.y - p.ground) * .16));
+  bubble.visible = !!G.power.bubble && (G.power.bubble > 2 || clock % .3 < .18); bubble.position.set(p.x, p.y + .95, 0);
+  for (let i = bits.length; i--;) { const b = bits[i]; b.life -= dt; b.v[1] -= 16 * dt; b.position.x += b.v[0] * dt; b.position.y += b.v[1] * dt; b.position.z += b.v[2] * dt; if (b.life <= 0) { scene.remove(b); bits.splice(i, 1); } }
+  // camera
+  const ease = 1 - Math.exp(-dt * 9), tall = cam.aspect < .8, ready = m === 'ready';
+  camX += ((ready ? 0 : p.x * (tall ? .85 : .6)) - camX) * ease; camY += (p.ground * .75 + (p.y - p.ground) * .15 - camY) * ease * .6;
+  if (ready) { cam.position.set(-1.1, 2.3, tall ? 7 : 5.6); cam.lookAt(0, tall ? 1.3 : 1.6, -4); }
+  else { cam.position.set(camX, 4.9 + camY, tall ? 9 : 7.6); cam.lookAt(camX, 1.5 + camY * .8, -7); }
+  const fov = (tall ? 68 : 58) + (calm.matches || ready ? 0 : (speedAt(G.t) - 13) * .5);
+  if (Math.abs(fov - cam.fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  R.render(scene, cam);
+}
+
+/* ---------- interface ---------- */
+let toastT;
+function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1000); }
+const num = n => Math.floor(n).toLocaleString('en');
+function hud() {
+  $('score').textContent = num(G.score); $('cornN').textContent = G.corn;
+  const html = Object.entries(G.power).map(([k, v]) => `<div>${POWERS[k][0]}<i style="width:${v / POWERS[k][1] * 100}%"></i></div>`).join('');
+  if ($('powers').innerHTML !== html) $('powers').innerHTML = html;
+}
+function ui() {
+  const m = G.mode;
+  $('start').hidden = $('play').hidden = m !== 'ready'; $('hud').hidden = m === 'ready' || m === 'over';
+  $('pause').hidden = m !== 'run'; $('paused').hidden = m !== 'paused'; $('over').hidden = m !== 'over';
+  $('startBest').hidden = !best; $('startBest').textContent = 'Best so far: ' + num(best);
+  $('off').style.display = sound ? 'none' : ''; $('on').style.display = sound ? '' : 'none'; $('mute').setAttribute('aria-pressed', sound);
+  if (m === 'over') {
+    $('overTitle').textContent = G.isBest ? 'New best!' : 'Quack.'; $('fScore').textContent = num(G.score); $('fCorn').textContent = G.corn; $('fBest').textContent = num(best);
+    $('note').textContent = G.why; $('again').focus();
+  }
+}
+function pause(on) {
+  if (on && G.mode === 'run') { G.mode = 'paused'; ui(); $('resume').focus(); }
+  else if (!on && G.mode === 'paused') { G.mode = 'run'; ui(); document.activeElement?.blur(); }
+}
+function toggleSound() { sound = !sound; save('duckrun2-sound', sound ? 'on' : 'off'); ui(); tone(660, 880, .1); }
+$('play').onclick = $('again').onclick = () => { if (G.mode === 'over') G = fresh(); begin(); document.activeElement?.blur(); };
+$('resume').onclick = () => pause(false); $('pause').onclick = () => pause(true);
+$('mute').onclick = e => { toggleSound(); if (e.detail) $('mute').blur(); };
+const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', Space: 'up', ArrowDown: 'down', KeyS: 'down' };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = KEYS[e.code], onButton = e.target.closest?.('button');
+  if (a && !(onButton && e.code === 'Space')) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') return pause(G.mode === 'run');
+  if (e.code === 'KeyM') return toggleSound();
+  if (onButton && (e.code === 'Space' || e.code === 'Enter')) return;
+  if (G.mode === 'ready' && (a || e.code === 'Enter')) return begin();
+  if (a) input(a);
+});
+// Swipes act as soon as the finger has moved far enough; one drag can chain several moves.
+let sw = null;
+$('c').addEventListener('pointerdown', e => { sw = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { $('c').setPointerCapture(e.pointerId); } catch {} });
+$('c').addEventListener('pointermove', e => {
+  if (!sw || sw.id !== e.pointerId) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.hypot(dx, dy) < 28) return;
+  const a = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+  if (a !== sw.did || Math.hypot(dx, dy) > 90) { input(a); sw.did = a; sw.x = e.clientX; sw.y = e.clientY; }
+});
+for (const n of ['pointerup', 'pointercancel']) $('c').addEventListener(n, () => sw = null);
+addEventListener('blur', () => pause(true));
+document.addEventListener('visibilitychange', () => document.hidden && pause(true));
+
+/* ---------- loop ---------- */
+function resize() {
+  const w = innerWidth || 360, h = innerHeight || 640;
+  R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+}
+let last = 0, acc = 0;
+function frame(now) {
+  const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
+  for (acc += dt; acc >= STEP; acc -= STEP) step(STEP);
+  if (G.mode !== 'ready') hud();
+  render(dt); requestAnimationFrame(frame);
+}
+function boot(d) {
+  try { build(); } catch (err) { console.error(err); $('fail').hidden = false; $('start').hidden = $('play').hidden = true; document.querySelector('nav').hidden = true; return; }
+  G = d?.G || fresh();
+  if (G.mode === 'run') G.mode = 'paused';
+  if (G.mode === 'dead') G = fresh();
+  resize(); addEventListener('resize', resize); ui();
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ G }));
+if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+}
+</script>
+</body>
+</html>
