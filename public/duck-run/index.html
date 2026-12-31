@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Flappy Kingfisher</title>
-<meta name="claude:search" content="A one-button arcade game in the style of Flappy Bird. The player taps, clicks or presses space to flap a blue kingfisher through gaps in bamboo above a river at sunrise. It keeps a best score, awards medals, speeds up gradually, and has pause and sound controls.">
+<title>Duck Run</title>
+<meta name="claude:search" content="A one-button arcade game in the style of Flappy Bird. The player taps, clicks or presses space to flap a mallard duck through gaps in bamboo above a river at sunrise. It keeps a best score, awards medals, speeds up gradually, and has pause and sound controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -36,13 +36,13 @@ dt{font-size:15px}dd{margin:0;font:400 38px/1.1 Chango,"Arial Black",sans-serif}
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="A kingfisher flying through bamboo over a river"></canvas>
+<canvas id="c" role="img" aria-label="A duck flying through bamboo over a river"></canvas>
 <div id="score" hidden>0</div>
 <nav>
   <button id="pause" aria-label="Pause" title="Pause (P)" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></svg></button>
   <button id="mute" aria-label="Sound" title="Sound (M)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="on" d="M16 9q3 3 0 6M19 6q6 6 0 12" fill="none"/><path id="off" d="M16 9l6 6M22 9l-6 6" fill="none"/></svg></button>
 </nav>
-<section id="start" class="panel"><h1>Flappy Kingfisher</h1><p>Tap, click or press space to flap</p><p id="startBest" hidden></p></section>
+<section id="start" class="panel"><h1>Duck Run</h1><p>Tap, click or press space to flap</p><p id="startBest" hidden></p></section>
 <section id="paused" class="panel" hidden><h2>Paused</h2><p>The river can wait.</p><button id="resume" class="go">Keep flying</button></section>
 <section id="over" class="panel" hidden aria-live="polite">
   <h2 id="overTitle"></h2>
@@ -121,8 +121,8 @@ function burst(px, py, colors, n, up) {
 }
 function crash() {
   g.mode = 'falling'; g.v = Math.min(g.v, -180); flash = calm.matches ? 0 : 1;
-  tone(240, 70, .22, 'square', .08);
-  burst(birdX(), g.y, ['#17a3d6', '#f2762e', '#fff4dc'], 14, 220);
+  tone(420, 260, .13, 'sawtooth', .09); tone(380, 210, .17, 'sawtooth', .09, .15); // quack quack
+  burst(birdX(), g.y, ['#1c8a5a', '#a9693f', '#fff4dc'], 14, 220);
 }
 function finish() {
   g.mode = 'over'; diedAt = performance.now();
@@ -255,19 +255,21 @@ function bird(px, py) {
   x.save(); x.translate(px, py); x.rotate(tilt); x.scale(1.12, 1.12);
   x.lineWidth = 3; x.strokeStyle = '#12394a'; x.lineJoin = 'round';
   const shape = (fill, path) => { x.beginPath(); path(); x.closePath(); x.fillStyle = fill; x.fill(); x.stroke(); };
-  shape('#0f7fb8', () => { x.moveTo(-10, -4); x.lineTo(-27, -5); x.lineTo(-22, 1); x.lineTo(-26, 6); x.lineTo(-9, 6); });       // tail
-  shape('#0f7fb8', () => { x.moveTo(-6, -11); x.lineTo(-14, -18); x.lineTo(-3, -16); x.lineTo(-3, -21); x.lineTo(7, -13); }); // crest
-  shape('#2b3a48', () => { x.moveTo(11, -7); x.lineTo(35, 0); x.lineTo(11, 4); });                                          // bill
-  shape('#17a3d6', () => x.ellipse(0, 0, 17, 14, 0, 0, TAU));
-  x.save(); x.beginPath(); x.ellipse(0, 0, 15.5, 12.5, 0, 0, TAU); x.clip();
-  x.fillStyle = '#f2762e'; x.beginPath(); x.ellipse(5, 11, 17, 11, -.15, 0, TAU); x.fill();
-  x.fillStyle = '#fff4dc'; x.beginPath(); x.ellipse(12, 5, 6, 4, 0, 0, TAU); x.fill(); x.restore();
-  x.fillStyle = '#fff'; x.beginPath(); x.arc(7, -5, 5, 0, TAU); x.fill(); x.lineWidth = 2; x.stroke();
+  shape('#fff4dc', () => { x.moveTo(-12, -3); x.lineTo(-27, -11); x.quadraticCurveTo(-26, 3, -11, 8); });                    // tail
+  shape('#f2a01e', () => { x.moveTo(-6, 11); x.lineTo(-17, 13); x.lineTo(-15, 18); x.lineTo(-2, 14); });                    // feet
+  shape('#e3d3b8', () => x.ellipse(-3, 3, 17, 11.5, 0, 0, TAU));                                                            // body
+  shape('#a9693f', () => { x.moveTo(3, -7); x.quadraticCurveTo(17, -3, 13, 6); x.quadraticCurveTo(9, 13, 2, 14); x.quadraticCurveTo(7, 4, 3, -7); }); // breast
+  shape('#f7c331', () => { x.moveTo(17, -11); x.quadraticCurveTo(24, -9, 32, -7); x.quadraticCurveTo(34, -2, 27, -2); x.lineTo(16, -3); }); // bill
+  shape('#fff4dc', () => x.ellipse(9, -2, 8, 5, .25, 0, TAU));                                                              // collar
+  shape('#1c8a5a', () => x.arc(11, -9, 9.5, 0, TAU));                                                                       // head
+  x.fillStyle = '#4fc07f'; x.beginPath(); x.ellipse(8, -14, 4, 2, -.4, 0, TAU); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(14, -11, 4, 0, TAU); x.fill(); x.lineWidth = 2; x.stroke();
   x.fillStyle = '#12394a'; x.beginPath();
-  if (g.mode === 'falling' || g.mode === 'over') { x.moveTo(5, -7); x.lineTo(9.5, -3); x.moveTo(9.5, -7); x.lineTo(5, -3); x.stroke(); }
-  else { x.arc(8.5, -5, 2.4, 0, TAU); x.fill(); }
-  x.translate(-4, 0); x.rotate(-.9 + g.wing * 1.7); x.lineWidth = 3;                                                        // wing
-  shape('#0f7fb8', () => { x.moveTo(3, -4); x.quadraticCurveTo(-8, -10, -21, -2); x.quadraticCurveTo(-13, 8, 1, 6); });
+  if (g.mode === 'falling' || g.mode === 'over') { x.moveTo(12, -13); x.lineTo(16, -9); x.moveTo(16, -13); x.lineTo(12, -9); x.stroke(); }
+  else { x.arc(15.2, -11, 2, 0, TAU); x.fill(); }
+  x.translate(-3, 2); x.rotate(-.9 + g.wing * 1.7); x.lineWidth = 3;                                                        // wing
+  shape('#8c7a66', () => { x.moveTo(4, -4); x.quadraticCurveTo(-8, -10, -21, -2); x.quadraticCurveTo(-13, 8, 1, 6); });
+  shape('#3d6fd1', () => { x.moveTo(-13, -5); x.lineTo(-7, -6); x.lineTo(-7, 5); x.lineTo(-12, 3); });
   x.restore();
 }
 function draw() {

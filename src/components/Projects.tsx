@@ -22,7 +22,7 @@ export function Projects() {
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-white/40">Selected work</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-            Six projects worth talking about
+            Seven projects worth talking about
           </h2>
         </div>
       </Reveal>
