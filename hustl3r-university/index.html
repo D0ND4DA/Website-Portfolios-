@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HUSTL3R University</title>
+<meta name="claude:search" content="Immersive storefront prototype for the HUSTL3R University clothing brand. Scrolling walks the visitor through iron campus gates at dawn, across an HBCU-inspired yard where clothes hang between two oaks, and into the Campus Store. Navy, teal and cream illustrated 3D scene with a campus map, product details and a bag.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Walk the Yard and shop the first collection from HUSTL3R University.">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bevan&family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <a class="home" href="#gates" aria-label="HUSTL3R University, back to the gates"><svg viewBox="26 118 772 646" aria-hidden="true" data-crest></svg></a>
+  <div>
+    <button id="sound" type="button" aria-pressed="false">Sound off</button>
+    <a class="skip" href="#store">Skip to Campus Store</a>
+    <button id="bagOpen" type="button">Bag <b id="bagCount">0</b></button>
+  </div>
+</header>
+
+<main>
+  <section id="tour" aria-label="Campus walk">
+    <div id="stage">
+      <canvas id="view" aria-hidden="true"></canvas>
+      <div id="spots"></div>
+      <div id="intro">
+        <h1>You’re early. Good.</h1>
+        <p>Scroll to walk through the gates.</p>
+      </div>
+      <p id="where"><b id="place">Front Gates</b><span id="time">5:42 am</span></p>
+      <nav id="map" aria-label="Campus map">
+        <svg viewBox="0 0 150 190" aria-hidden="true">
+          <path d="M42 176V30" stroke="#c98a72" stroke-width="7"/>
+          <circle cx="42" cy="68" r="12" fill="#c98a72"/>
+          <path d="M22 12h40v16H22zM34 28h16v6H34z" fill="#f3ead2"/>
+          <path d="M8 160h26M50 160h26" stroke="#f3ead2" stroke-width="3"/>
+          <path d="M4 56h10v38H4zM70 56h10v38H70z" fill="#f3ead2" opacity=".45"/>
+          <g fill="#3f8d86"><circle cx="24" cy="112" r="8"/><circle cx="60" cy="112" r="8"/><circle cx="22" cy="138" r="7"/><circle cx="62" cy="138" r="7"/></g>
+          <circle id="dot" cx="42" cy="176" r="6" fill="#3fc6bf" stroke="#1c2943" stroke-width="2.5"/>
+        </svg>
+        <button type="button" data-stop="2" style="top:4%">Store</button>
+        <button type="button" data-stop="1" style="top:43%">The Yard</button>
+        <button type="button" data-stop="0" style="top:77%">Gates</button>
+      </nav>
+      <div id="glow"></div>
+    </div>
+  </section>
+
+  <section id="store" tabindex="-1">
+    <h2>Campus Store</h2>
+    <p>Everything hanging in the Yard is on the rail in here too.</p>
+    <ul id="rail"></ul>
+    <p class="note">Sample line and prices. The navy crewneck is drawn from your photo; the rest are stand-ins.</p>
+  </section>
+</main>
+
+<footer>
+  <svg viewBox="26 118 772 840" role="img" aria-label="HUSTL3R University" data-lockup></svg>
+  <div>
+    <p>The gates open at 5:42 every morning.</p>
+    <a href="#gates">Walk the campus again</a>
+  </div>
+</footer>
+
+<dialog id="piece" aria-labelledby="pName">
+  <form method="dialog"><button class="x" aria-label="Close">Close</button></form>
+  <img id="pImg" alt="">
+  <div>
+    <h2 id="pName"></h2>
+    <p id="pPrice"></p>
+    <p id="pText"></p>
+    <fieldset><legend>Size</legend><div id="sizes"></div></fieldset>
+    <button id="add" type="button">Add to bag</button>
+    <p id="said" role="status"></p>
+  </div>
+</dialog>
+
+<dialog id="bag" aria-labelledby="bagT">
+  <form method="dialog"><button class="x" aria-label="Close">Close</button></form>
+  <div>
+    <h2 id="bagT">Your bag</h2>
+    <ul id="lines"></ul>
+    <p id="total"></p>
+    <p class="note">Checkout isn’t connected in this prototype.</p>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="logo.js"></script>
+<script src="art.js"></script>
+<script src="shop.js"></script>
+<script src="campus.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+:root{--navy:#1c2943;--teal:#3fc6bf;--cream:#f3ead2;--brick:#9a4a3c;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--navy)}
+body{margin:0;background:var(--teal);color:var(--navy);font:500 17px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font:400 clamp(34px,5.4vw,60px)/1.05 Bevan,"Rockwell","Georgia",serif;margin:0;text-wrap:balance}
+p{margin:0}
+ul{list-style:none;margin:0;padding:0}
+button,.skip{font:600 15px/1 "Familjen Grotesk",system-ui,sans-serif;color:var(--cream);background:var(--navy);border:0;min-height:44px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:4px}
+button:hover,.skip:hover{background:#2c3e63}
+:focus-visible{outline:3px solid var(--cream);outline-offset:2px;box-shadow:0 0 0 7px var(--navy)}
+
+header{position:fixed;inset:0 0 auto;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;padding:16px clamp(16px,3vw,36px);pointer-events:none}
+header>*{pointer-events:auto}
+header div{display:flex;gap:8px}
+.home svg{display:block;width:64px}
+#bagCount{background:var(--teal);color:var(--navy);min-width:22px;padding:4px 6px;border-radius:11px;text-align:center}
+
+#tour{height:820vh;position:relative}
+#stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:linear-gradient(#1a2a48,#39647c 52%,#f0b590 66%,#22403f 67%)}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#intro{position:absolute;left:clamp(16px,3vw,36px);bottom:104px;color:var(--cream);max-width:min(560px,calc(100% - 190px))}
+#intro p{margin-top:10px;font-size:19px}
+#where{position:absolute;left:clamp(16px,3vw,36px);bottom:28px;color:var(--navy);background:var(--cream);padding:9px 14px;display:flex;gap:12px;border-radius:4px;line-height:1.4}
+#time{font-variant-numeric:tabular-nums}
+#map{position:absolute;right:clamp(16px,3vw,36px);bottom:28px;width:168px;height:212px;background:var(--navy);border-radius:4px}
+#map svg{position:absolute;inset:0;width:100%;height:100%}
+#map button{position:absolute;left:92px;right:4px;padding:0;background:none;font-size:14px;white-space:nowrap}
+#map button[aria-current]{color:var(--teal)}
+#stage::after{content:"";position:absolute;inset:55% 40% 0 0;background:radial-gradient(ellipse at 0 100%,#111b30cc,transparent 70%);pointer-events:none}
+#intro,#where,#map,#glow{z-index:1}
+#glow{position:absolute;inset:0;background:var(--teal);opacity:0;pointer-events:none}
+#spots button{position:absolute;left:0;top:0;background:none;padding:0;align-items:flex-end;justify-content:center;transform-origin:0 0}
+#spots button[hidden]{display:none}
+#spots span{background:var(--cream);color:var(--navy);padding:8px 11px;border-radius:4px;transform:translateY(55%);line-height:1.2;text-align:center;transition:background .15s}
+#spots button:hover span,#spots button:focus-visible span{background:var(--teal)}
+
+#store{position:relative;padding:clamp(96px,12vw,150px) clamp(16px,4vw,56px) 72px;max-width:1340px;margin:auto;outline:0}
+#store>p{margin-top:12px;font-size:19px}
+#store .note{font-size:15px;margin-top:40px}
+#rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 20px;margin-top:56px;border-top:9px solid var(--navy)}
+#rail li{display:flex;flex-direction:column;align-items:flex-start}
+#rail img{width:100%;display:block;transform-origin:50% 0;transition:transform .35s}
+#rail li:hover img{transform:rotate(1.6deg)}
+#rail h3{font:700 19px/1.25 "Familjen Grotesk",sans-serif;margin:14px 0 2px}
+#rail button{margin-top:14px}
+
+footer{background:var(--navy);color:var(--cream);padding:64px clamp(16px,4vw,56px);display:flex;flex-wrap:wrap;gap:32px 64px;align-items:center;justify-content:center}
+footer svg{width:min(300px,70vw)}
+footer p{font-size:19px;margin-bottom:14px}
+footer a{color:var(--teal);font-weight:600;text-underline-offset:4px;display:inline-block;padding:10px 0}
+
+dialog{border:0;padding:0;background:var(--cream);color:var(--navy);border-radius:6px;width:min(860px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
+dialog::backdrop{background:#111b30b8}
+#piece[open]{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+dialog form{position:absolute;right:12px;top:12px}
+dialog h2{font-size:clamp(28px,4vw,38px);padding-right:70px}
+dialog>div{padding:64px 32px 32px}
+#piece img{width:100%;height:100%;object-fit:contain;background:var(--teal);padding:20px}
+#pPrice{font-size:22px;font-weight:700;margin:8px 0 14px}
+fieldset{border:0;padding:0;margin:22px 0}legend{font-weight:700;padding:0;margin-bottom:8px}
+#sizes{display:flex;flex-wrap:wrap;gap:8px}
+#sizes label{position:relative;cursor:pointer}
+#sizes input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+#sizes span{display:grid;place-items:center;min-width:48px;height:46px;border:2px solid var(--navy);border-radius:4px;font-weight:600}
+#sizes :checked+span{background:var(--navy);color:var(--cream)}
+#sizes :focus-visible+span{outline:3px solid var(--teal);outline-offset:2px}
+#said{min-height:26px;margin-top:12px}
+#bag{width:min(520px,calc(100vw - 32px))}
+#lines li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:2px solid #1c294326}
+#lines{margin:18px 0}
+#total{font-size:20px;font-weight:700}.note{font-size:15px}
+#bag .note{margin-top:8px}
+
+.flat #tour{height:100svh}.flat #map,.flat #where{display:none}
+
+@media(max-width:760px){
+  #rail{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+  #rail li{padding-bottom:34px}
+  header button,header .skip{padding:0 11px;font-size:14px}
+  header div{gap:6px}.home svg{width:50px}
+  #map{width:124px;height:158px;bottom:20px}
+  #map button{left:68px;font-size:13px}
+  #where{bottom:20px;flex-direction:column;gap:0}
+  #intro{bottom:196px;max-width:calc(100% - 32px)}
+  #intro p{font-size:17px}
+  #piece[open]{display:block}
+  #piece img{height:auto;max-height:38dvh}
+  dialog>div{padding:24px 20px}
+  #bag>div{padding-top:64px}
+}
+@media(max-width:400px){.skip{font-size:0!important;gap:0}.skip::after{content:"Store";font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
