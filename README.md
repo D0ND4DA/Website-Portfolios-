@@ -11,7 +11,24 @@ npm run dev      # dev server on http://localhost:5173
 npm run build    # typecheck + production build to dist/
 npm run preview  # serve the production build
 npm run typecheck
+npm test         # trading game engine tests
 ```
+
+## The Pit (`/pit/`)
+
+A futures trading game on its own page, in plain JavaScript modules with no dependencies.
+
+| File | Role |
+| --- | --- |
+| `pit/engine.js` | Price simulator, order matching, account, scoring, indicators. No DOM. Campaign days and contract specs are the `LEVELS` and `MARKETS` tables at the top. |
+| `pit/engine.test.js` | Engine tests (`npm test`). |
+| `pit/chart.js` | Canvas candle chart with draggable orders, pan and zoom. |
+| `pit/crowd.js` | The traders, drawn from live order flow, and the jacket list. |
+| `pit/app.js` | Screens, controls, main loop. Progress is kept in `localStorage`. |
+
+The chart carries the indicators from `trading/indicator_strategy.py`: VWMA 21/72, WMA 200, the
+three MACDs with SMA signal lines, and Heikin Ashi candles with fills at real prices.
+All prices and news are simulated.
 
 ## The motion system
 

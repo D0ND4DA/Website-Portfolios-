@@ -15,6 +15,17 @@ export type Category = (typeof categories)[number]
 
 export const projects: Project[] = [
   {
+    id: 'pit',
+    title: 'The Pit',
+    blurb: 'Playable futures trading game set on an open-outcry floor.',
+    detail:
+      'A market simulator, matching engine and candle chart written from scratch. The crowd of traders shows live order flow: blue cards are buying, red cards are selling. Eight campaign days, a daily tape, and free practice.',
+    year: '2026',
+    tags: ['Product', 'Web'],
+    cover: ['#f4b91a', '#1546c4'],
+    link: '/pit/',
+  },
+  {
     id: 'atlas',
     title: 'Atlas Dashboard',
     blurb: 'Analytics surface for a logistics fleet running in 14 countries.',

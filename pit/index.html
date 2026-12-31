@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Pit</title>
+<meta name="claude:search" content="A futures trading game set on an old Chicago open-outcry floor. Trade simulated S&P, Nasdaq, crude and gold contracts on a live candle chart with a price ladder, stops, targets and news, while a crowd of traders in coloured jackets shows who is buying and selling. Has an eight-day campaign, a daily tape and free practice. Also called a trading simulator or paper trading game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,600..900&family=Libre+Franklin:wght@400..700&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<main id="home">
+  <div class="hero">
+    <div class="wrap mast">
+      <div>
+        <h1>The Pit</h1>
+        <p>Trade futures on the floor. Blue cards are buying, red cards are selling, and the bell always rings.</p>
+      </div>
+      <div class="cta">
+        <button id="resume" class="ink" hidden>Resume session</button>
+        <button id="next" class="ink">Start</button>
+        <button id="daily" class="line">Today’s tape</button>
+      </div>
+    </div>
+    <canvas id="homeCrowd" aria-hidden="true"></canvas>
+  </div>
+  <div class="wrap sections">
+    <section aria-labelledby="h-days">
+      <h2 id="h-days">Eight days on the floor</h2>
+      <p id="starline"></p>
+      <div id="days"></div>
+    </section>
+    <div class="pair">
+      <section aria-labelledby="h-prac">
+        <h2 id="h-prac">Practice</h2>
+        <p>No target. Pick a market and trade it.</p>
+        <form id="practice">
+          <label>Market <select id="p-market"></select></label>
+          <label>Contract size <select id="p-size"><option value="micro">Micro</option><option value="full">Full size</option></select></label>
+          <label>Kind of tape <select id="p-tape"></select></label>
+          <label>Account <select id="p-account"><option value="5000">$5,000</option><option value="25000" selected>$25,000</option><option value="100000">$100,000</option></select></label>
+          <label>Session length <select id="p-bars"><option value="120">2 hours</option><option value="240">4 hours</option><option value="390">Full day</option></select></label>
+          <button class="ink">Start practice</button>
+        </form>
+      </section>
+      <section aria-labelledby="h-badge">
+        <h2 id="h-badge">Your jacket</h2>
+        <p>Stars unlock louder ones.</p>
+        <div class="locker">
+          <canvas id="me" role="img" aria-label="Your trader"></canvas>
+          <div>
+            <label>Badge <input id="badge" maxlength="3" autocomplete="off" spellcheck="false" size="4"></label>
+            <div id="jackets" role="group" aria-label="Jacket"></div>
+          </div>
+        </div>
+        <dl id="record"></dl>
+      </section>
+    </div>
+    <p class="fine">Prices, news and margins are simulated. Tick sizes and point values match the real contracts. A game, not trading advice.</p>
+  </div>
+</main>
+
+<main id="play" hidden>
+  <header>
+    <button id="leave" class="line" aria-label="Leave the session">Leave</button>
+    <div id="session"><strong id="s-title"></strong><span id="s-goal"></span></div>
+    <div class="fig"><span>Day</span><strong id="day"></strong></div>
+    <div class="fig"><span>Equity</span><strong id="eq"></strong></div>
+    <div class="fig"><span>Bell in</span><strong id="bell"></strong></div>
+    <div class="speed" role="group" aria-label="Speed">
+      <button id="pause" aria-label="Pause">Pause</button>
+      <button data-speed="1">1x</button><button data-speed="2">2x</button><button data-speed="4">4x</button>
+      <button id="sound" aria-pressed="true">Sound</button>
+    </div>
+    <div id="meter" aria-hidden="true"><i id="m-loss"></i><i id="m-gain"></i></div>
+  </header>
+
+  <div id="pitband">
+    <canvas id="crowd" aria-hidden="true"></canvas>
+    <p id="flow"></p>
+    <p id="ticker" role="status"></p>
+  </div>
+
+  <div id="floor">
+    <section id="chartbox" aria-label="Chart">
+      <div class="tools">
+        <span id="sym"></span>
+        <div role="group" aria-label="Bar size"><button data-tf="1">1m</button><button data-tf="3">3m</button><button data-tf="5">5m</button></div>
+        <button id="ha" aria-pressed="false" title="Smoothed candles. Orders still fill at real prices.">Heikin Ashi</button>
+        <button data-ma="v21" class="v21">VWMA 21</button>
+        <button data-ma="v72" class="v72">VWMA 72</button>
+        <button data-ma="w200" class="w200">WMA 200</button>
+        <div role="group" aria-label="MACD" id="macds"><button data-macd="0">MACD 8/22/9</button><button data-macd="1">12/30/12</button><button data-macd="2">72/200/12</button></div>
+      </div>
+      <div id="stage"><canvas id="chart" tabindex="0" aria-label="Price chart. Drag stop, target and order lines to move them."></canvas><button id="live" hidden>Back to live</button></div>
+      <div id="coach" hidden><p id="coachtext"></p><button id="skip" class="line">Skip tips</button></div>
+    </section>
+
+    <section id="ladderbox" aria-label="Price ladder">
+      <h3>Ladder</h3>
+      <div id="ladder"></div>
+      <p>Click a column to rest an order at that price.</p>
+    </section>
+
+    <aside id="side">
+      <section id="ticket" aria-label="Order ticket">
+        <div class="row">
+          <span class="lab" id="l-qty">Contracts</span>
+          <div class="stepper" role="group" aria-labelledby="l-qty"><button id="q-" aria-label="Fewer">−</button><output id="qty">1</output><button id="q+" aria-label="More">+</button></div>
+        </div>
+        <div class="seg" role="group" aria-label="Order type"><button data-type="market">Market</button><button data-type="limit">Limit</button><button data-type="stop">Stop</button></div>
+        <label class="row" id="pricerow" hidden><span class="lab">Price</span><input id="price" type="number" inputmode="decimal"></label>
+        <div class="row"><label class="tick"><input type="checkbox" id="useStop" checked> Stop</label><input id="stopd" type="number" inputmode="decimal" min="0" aria-label="Stop distance in points"><span class="risk" id="riskS"></span></div>
+        <div class="row"><label class="tick"><input type="checkbox" id="useTarget"> Target</label><input id="targetd" type="number" inputmode="decimal" min="0" aria-label="Target distance in points"><span class="risk" id="riskT"></span></div>
+        <label class="tick"><input type="checkbox" id="trail"> Trail the stop behind price</label>
+        <div class="cards"><button id="buy"><b>Buy</b><span></span></button><button id="sell"><b>Sell</b><span></span></button></div>
+        <p id="msg" role="alert"></p>
+      </section>
+
+      <section id="position" aria-label="Position">
+        <p id="posline"></p>
+        <div class="acts"><button id="flat">Flatten</button><button id="rev">Reverse</button><button id="be">Break even</button></div>
+      </section>
+
+      <section id="tabs">
+        <div role="group" class="seg" aria-label="Details"><button data-tab="ladder" class="narrow">Ladder</button><button data-tab="orders">Orders</button><button data-tab="trades">Trades</button><button data-tab="wire">Wire</button></div>
+        <div id="tabbody"></div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<main id="debrief" hidden>
+  <div class="wrap">
+    <div class="verdict"><h1 id="d-title"></h1><p id="d-sub"></p></div>
+    <div id="d-goals"></div>
+    <div class="pair">
+      <section><h2>Equity through the day</h2><svg id="d-curve" role="img"></svg><dl id="d-stats"></dl></section>
+      <section><h2>What the clerk noticed</h2><ul id="d-notes"></ul></section>
+    </div>
+    <div class="cta"><button id="d-next" class="ink"></button><button id="d-again" class="line">Trade it again</button><button id="d-home" class="line">Back to the floor</button><button id="d-copy" class="line" hidden>Copy result</button></div>
+    <section><h2>Trade cards</h2><div id="d-trades"></div></section>
+  </div>
+</main>
+
+<dialog id="brief" aria-labelledby="b-title">
+  <h2 id="b-title"></h2><p id="b-text"></p><dl id="b-facts"></dl><ul id="b-goals"></ul>
+  <details><summary>Keyboard shortcuts</summary><p><kbd>B</kbd> buy, <kbd>S</kbd> sell, <kbd>F</kbd> flatten, <kbd>R</kbd> reverse, <kbd>E</kbd> break even, <kbd>1</kbd> to <kbd>9</kbd> contracts, <kbd>Space</kbd> pause, <kbd>Esc</kbd> cancel resting orders.</p></details>
+  <div class="cta"><button id="b-go" class="ink">Ring the bell</button><button id="b-no" class="line">Not yet</button></div>
+</dialog>
+
+<dialog id="quit" aria-labelledby="qt">
+  <h2 id="qt">Leave the floor?</h2><p id="quittext"></p>
+  <div class="cta"><button id="q-end" class="ink">End the day here</button><button id="q-save" class="line">Save and leave</button><button id="q-stay" class="line">Keep trading</button></div>
+</dialog>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
