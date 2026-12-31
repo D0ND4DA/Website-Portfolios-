@@ -33,6 +33,9 @@ export function ProjectCard({ project, onSelect }: Props) {
           className="relative aspect-16/10 overflow-hidden"
           style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}
         >
+          {project.image && (
+            <img src={project.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
           <motion.span
             aria-hidden
             className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10"

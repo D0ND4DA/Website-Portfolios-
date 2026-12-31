@@ -7,6 +7,8 @@ export type Project = {
   tags: string[]
   /** Two-stop gradient used for the card's cover art. */
   cover: [string, string]
+  /** Optional cover picture, shown over the gradient. Path is relative to public/. */
+  image?: string
   link?: string
 }
 
@@ -23,6 +25,7 @@ export const projects: Project[] = [
     year: '2026',
     tags: ['Web'],
     cover: ['#ff9f86', '#2f9aa6'],
+    image: '/duck-run/cover.jpg',
     link: '/duck-run/index.html',
   },
   {

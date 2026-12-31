@@ -55,6 +55,7 @@ traps focus on open, closes on <kbd>Escape</kbd>, and restores body scroll on ex
 
 Append an entry to `projects` in `src/lib/projects.ts`. `cover` is a two-stop
 gradient; `tags` must be drawn from `categories` for the filter to pick it up.
+Set `image` to a path under `public/` to show a picture over the gradient.
 
 ## 21st.dev components (MCP)
 

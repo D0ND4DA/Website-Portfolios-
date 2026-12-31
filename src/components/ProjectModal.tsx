@@ -56,9 +56,13 @@ export function ProjectModal({ project, onClose }: Props) {
       >
         <motion.div
           layoutId={`cover-${project.id}`}
-          className="aspect-16/9 w-full"
+          className="relative aspect-16/9 w-full overflow-hidden"
           style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}
-        />
+        >
+          {project.image && (
+            <img src={project.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+        </motion.div>
 
         <button
           type="button"
