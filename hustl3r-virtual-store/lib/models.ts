@@ -5,6 +5,7 @@ import { assetBytes, assetUrl } from './assetUrl';
 import { drawEmblem } from './emblem';
 import { LOOKS, type Fabric, type Look } from './looks';
 import { loadRelief } from './relief';
+import { isCut, tailor, type ClothMaps } from './tailor';
 
 export interface Model { object: THREE.Object3D; size: THREE.Vector3; centre: THREE.Vector3 }
 const built = new Map<string, Model>();
@@ -46,15 +47,15 @@ function ribbing() {
 function surroundings(gl: THREE.WebGLRenderer) {
   const scene = new THREE.Scene(), glow = (c: string, k: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide });
   const put = (w: number, h: number, d: number, at: [number, number, number], m: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(...at); scene.add(b); };
-  put(11, 6, 11, [0, .6, 0], glow('#cfc8bc', .62)); put(11, .1, 11, [0, -2.3, 0], glow('#8f8980', .42));
-  for (const x of [-1.6, 1.6]) put(.7, .05, 7, [x, 3.4, 0], glow('#fff6e8', 11));
-  for (const a of [0, 1, 2, 3]) put(a % 2 ? .1 : 5, 1.6, a % 2 ? 5 : .1, [[0, 5, 0, -5][a], 1.5, [5, 0, -5, 0][a]], glow('#fff3e0', 1.25));
+  put(11, 6, 11, [0, .6, 0], glow('#cfccc6', .62)); put(11, .1, 11, [0, -2.3, 0], glow('#8f8d89', .42));
+  for (const x of [-1.6, 1.6]) put(.7, .05, 7, [x, 3.4, 0], glow('#fffbf5', 11));
+  for (const a of [0, 1, 2, 3]) put(a % 2 ? .1 : 5, 1.6, a % 2 ? 5 : .1, [[0, 5, 0, -5][a], 1.5, [5, 0, -5, 0][a]], glow('#fffaf2', 1.25));
   const pm = new THREE.PMREMGenerator(gl), env = pm.fromScene(scene, .03).texture; pm.dispose(); return env;
 }
 
 const TRIM = new Set(['tape', 'strap', 'piping', 'band', 'cord', 'neckseam']);
 
-function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, prints: Record<string, THREE.Texture>, env: THREE.Texture): THREE.Material {
+function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, prints: Record<string, THREE.Texture>, env: THREE.Texture, cut?: ClothMaps): THREE.Material {
   const base = { envMap: env, vertexColors: true, side: THREE.DoubleSide };
   const color = new THREE.Color(look.colors[part] ?? look.colors.main);
   if (part.startsWith('print')) {
@@ -65,20 +66,27 @@ function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, p
   if (part === 'metal' || part === 'teeth' || part === 'snap') return new THREE.MeshStandardMaterial({ ...base, color, metalness: part === 'snap' ? 0 : .85, roughness: .32 });
   if (part === 'hole') return new THREE.MeshStandardMaterial({ ...base, color, roughness: 1, envMapIntensity: .2 });
   const shine = look.shine ?? 0, weave = TRIM.has(part) ? 'canvas' : look.fabric, rib = part === 'rib' || part === 'collar';
-  const dye = color.clone().multiplyScalar(1.3); // the fabric tiles average a light grey, so lift the dye to match
+  const dye = color.clone().multiplyScalar(1.3), dark = 1 - THREE.MathUtils.smoothstep(color.g, .012, .05); // the fabric tiles average a light grey, so lift the dye to match
   dye.multiplyScalar(Math.min(1, .98 / Math.max(dye.r, dye.g, dye.b)));
   const m = new THREE.MeshPhysicalMaterial({
     ...base, color: dye,
     map: cloth[weave], normalMap: rib ? cloth.rib : cloth[`${weave}-nor`], roughness: .95 - shine * .5, envMapIntensity: .85,
-    sheen: shine > .2 ? 0 : .35, sheenRoughness: .55, sheenColor: color.clone().lerp(new THREE.Color('#fff'), .35),
+    // dark cotton shows its folds through the fuzz on the surface, so it gets more of it
+    sheen: shine > .2 ? 0 : .35 + dark * .4, sheenRoughness: .55, sheenColor: color.clone().lerp(new THREE.Color('#f4f6ff'), .35),
   });
   m.normalScale.setScalar(rib ? .8 : CLOTH[weave][1]);
+  if (cut && (part === 'main' || part === 'rib')) {
+    const art: Record<string, THREE.Texture> = {};
+    if (part === 'main') for (const [area, file] of Object.entries(look.prints ?? {})) art[area] = prints[file];
+    if (part === 'main' && look.print) { const t = paint(1024, 1080, (g) => drawEmblem(g, 1024, 1080, look.print!.art, look.print!.inks)); t.colorSpace = THREE.SRGBColorSpace; art[look.print.art] = t; }
+    tailor(m, look.model, cut, art);
+  }
   return m;
 }
 
 export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: number) => void) {
   const loader = new GLTFLoader(), cloth: Record<string, THREE.Texture> = { rib: ribbing() }, maps: Record<string, THREE.Texture> = {};
-  const prints: Record<string, THREE.Texture> = {}, shapes: Record<string, THREE.Object3D> = {}, reliefs: Record<string, THREE.Object3D> = {};
+  const prints: Record<string, THREE.Texture> = {}, shapes: Record<string, THREE.Object3D> = {}, reliefs: Record<string, THREE.Object3D> = {}, cuts: Record<string, ClothMaps> = {};
   const shape = async (key: string, path: string) => { shapes[key] = (await loader.parseAsync(await assetBytes(path), '')).scene; };
   const jobs: (() => Promise<unknown>)[] = [() => shape('room', '/room/room.glb.gz')];
   for (const k of SHELL) jobs.push(async () => { maps[k] = await texture(`/room/${k}.jpg`, true); if (k === 'fixtures') { maps[k].repeat.setScalar(UV); maps[k].channel = 1; } });
@@ -89,7 +97,13 @@ export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: num
     jobs.push(async () => { cloth[f] = await texture(`/textures/${f}.jpg`, true, k); }, async () => { cloth[`${f}-nor`] = await texture(`/textures/${f}-nor.jpg`, false, k); });
   }
   const used = new Set(ALL.map((p) => LOOKS[p.id]?.model).filter(Boolean) as string[]);
-  for (const m of used) jobs.push(() => shape(m, `/models/${m}.glb.gz`));
+  for (const m of used) {
+    jobs.push(() => shape(m, `/models/${m}.glb.gz`));
+    if (isCut(m)) jobs.push(async () => {
+      const [nor, ao] = await Promise.all([texture(`/cloth/${m}-nor.webp`, false), texture(`/cloth/${m}-ao.webp`, false)]);
+      ao.channel = 1; ao.repeat.setScalar(UV); cuts[m] = { nor, ao };
+    });
+  }
   for (const p of ALL) {
     const look = LOOKS[p.id];
     for (const art of Object.values(look?.prints ?? {})) if (!(art in prints)) { prints[art] = null!; jobs.push(async () => { prints[art] = await texture(`/prints/${art}.webp`, true); prints[art].repeat.setScalar(UV); }); }
@@ -108,7 +122,7 @@ export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: num
       if (!(o instanceof THREE.Mesh)) return;
       o.raycast = () => {};
       if (o.name.startsWith('print') && look.prints && !look.prints[o.name.slice(6)]) { o.visible = false; return; }
-      o.material = dress(look, o.name, cloth, prints, env);
+      o.material = dress(look, o.name, cloth, prints, env, cuts[look.model]);
       if (o.name.startsWith('print')) o.renderOrder = 1;
     });
     const box = new THREE.Box3().setFromObject(object);

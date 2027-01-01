@@ -14,6 +14,7 @@ npm start        # serves /out
 - **Products:** `data/products.ts` holds names, prices, colorways, sizes, cloth and fit. The order there is the order on the wall.
 - **Colours and prints:** `lib/looks.ts` says which 3D pattern each product is cut from, its fabric, and the colour of every part. Change a hex value and the 3D piece changes.
 - **Artwork:** finished prints are in `public/prints/`, and `prints` in `lib/looks.ts` says which goes on which part of a garment (front, chest, back, sleeve, leg). The campaign posters on the wall are in `public/posters/`.
+- **Cloth detail:** tees and crewnecks keep their folds, seams and stitching in `public/cloth/` (a normal map and an occlusion map each). `lib/cut.json` holds where each print area sits, and `lib/tailor.ts` mixes the artwork into the fabric.
 - **Using a photo instead:** put a square, transparent, front-facing PNG (800px or larger) in `public/products/` and delete that product's entry in `lib/looks.ts`. The photo is then given depth and hung in the store (`lib/relief.ts`). If you keep the entry, the picture is only used in the cart.
 - **Room:** wall positions, display scale and the pop-forward pose are in `lib/layout.ts`. The light in `public/room/` was calculated in advance for this exact layout, so moving shelves or the rail means recalculating it.
 - **Logo:** `lib/logo.ts` was traced from a garment photo. Swap in the original vector when available.
