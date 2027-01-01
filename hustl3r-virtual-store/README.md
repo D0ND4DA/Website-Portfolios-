@@ -30,7 +30,7 @@ Models and the room are stored gzipped (`.glb.gz`) and unpacked in the browser. 
 - The brief described a Nike store. This is built as HUSTL3R University instead: no Nike marks, product names or slogans. Colors and order follow the brief.
 - The clothing follows photos of the real garments. The Chasing Paper print was redrawn as vectors; the Rose and Sea to Sea prints were cut out of the photos, so swap in the original files when available.
 - The photos do not show the front of the purple and periwinkle Rose Tees, so those fronts are plain.
-- Caps and bags are placeholders, and so are all prices and most product names.
+- Tees are $35, as set by the owner. Caps and bags are placeholders, and so are the other prices and most product names.
 - Cloth and fit descriptions are placeholders too.
 - Clothing uses XS to XXL. Caps and bags use sizes that suit them.
 - Checkout is a demo: it takes no payment and places no order. The cart is saved in the browser.
