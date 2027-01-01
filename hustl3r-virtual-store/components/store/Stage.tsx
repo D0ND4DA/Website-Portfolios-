@@ -38,7 +38,7 @@ export function Stage() {
       x = e.clientX; t = e.timeStamp; speed = speed * .6 + (dx / dt) * .4;
       const { view, detail } = S();
       if (view === 'store') look((dx / el.clientWidth) * 1.5);
-      else if (detail) live.turn = Math.min(1, Math.max(-1, live.turn + dx * .006));
+      else if (detail) live.turn += dx * .009;
       else scrollTo(live.scroll - dx / perPiece());
     };
     const release = (e: PointerEvent) => {
@@ -70,7 +70,11 @@ export function Stage() {
       if (way) s.step(way);
       else if (row && e.key === 'ArrowDown' && s.selected + row <= end()) s.step(row);
       else if (row && e.key === 'ArrowUp' && s.selected - row >= 0) s.step(-row);
-      else if (e.key === 'Enter' && !s.detail && !(e.target as HTMLElement).closest('button, a, input')) s.setDetail(true);
+      else if (e.key === 'Enter' && !s.detail) {
+        // the menu button just used still has focus; Enter should open the piece, not press it again
+        const control = (e.target as HTMLElement).closest('button, a, input');
+        if (!control || control.getAttribute('aria-current')) { e.preventDefault(); s.setDetail(true); }
+      }
     };
 
     el.addEventListener('pointerdown', press);

@@ -23,10 +23,11 @@ export function BottomNav() {
     <div ref={box} className={`absolute inset-x-0 bottom-[max(18px,env(safe-area-inset-bottom))] z-20 flex justify-center px-2 transition-transform duration-300 sm:bottom-7 ${detail ? 'max-sm:translate-y-28' : ''}`}>
       <AnimatePresence>
         {info && (
-          <motion.p id="info" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: .18 }}
-            className="absolute bottom-[calc(100%+12px)] w-[min(320px,calc(100vw-32px))] rounded-2xl bg-white px-5 py-4 text-[15px] leading-snug shadow-soft">
-            Drag to look around. Pick a category to shop the wall. Click a product for details.
-          </motion.p>
+          <motion.div id="info" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: .18 }}
+            className="absolute bottom-[calc(100%+12px)] w-[min(320px,calc(100vw-32px))] rounded-[3px] bg-white px-5 py-4 text-[15px] leading-snug shadow-soft">
+            Drag to look around. Pick a category to shop the wall. Click a product for details, then drag to spin it.
+            <p className="mt-3 text-[13px] text-mute">Shoe model © 2021 Shopify, <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, recoloured.</p>
+          </motion.div>
         )}
       </AnimatePresence>
       <nav aria-label="Store sections" className="flex items-center rounded-full bg-white p-1.5 shadow-soft">

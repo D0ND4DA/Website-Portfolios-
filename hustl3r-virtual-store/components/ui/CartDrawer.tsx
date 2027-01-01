@@ -36,7 +36,7 @@ export function CartDrawer() {
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 320, damping: 36 }}
             className="absolute inset-y-0 right-0 z-50 flex w-[min(430px,100vw)] flex-col bg-white outline-none">
             <div className="flex items-center justify-between py-4 pl-6 pr-4">
-              <h2 id="cart-title" className="text-[22px] font-bold">Your cart</h2>
+              <h2 id="cart-title" className="narrow text-[30px] font-extrabold">Your cart</h2>
               <button type="button" onClick={() => setCartOpen(false)} aria-label="Close cart" className="grid size-11 place-items-center rounded-full hover:bg-wall">
                 <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-ink stroke-2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" /></svg>
               </button>
@@ -48,7 +48,7 @@ export function CartDrawer() {
                   const p = findProduct(l.id)!;
                   return (
                     <motion.li key={l.id + l.size} layout exit={{ opacity: 0, x: 40 }} className="flex gap-4 border-t border-[#ebe8e2] py-4">
-                      <span className="grid size-24 shrink-0 place-items-center rounded-2xl bg-wall">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={assetUrl(p.image)} alt="" className="size-[84px] object-contain" /></span>
+                      <span className="grid size-24 shrink-0 place-items-center rounded-[3px] bg-wall">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={assetUrl(p.image)} alt="" className="size-[84px] object-contain" /></span>
                       <div className="min-w-0 flex-1">
                         <div className="flex justify-between gap-3"><h3 className="text-[15px] font-semibold leading-snug">{p.name}</h3><p className="text-[15px] font-semibold tabular-nums">{money(p.price * l.qty)}</p></div>
                         <p className="text-[14px] text-mute">{p.colorway}</p>
@@ -70,7 +70,7 @@ export function CartDrawer() {
             <div className="border-t border-[#ebe8e2] p-6">
               <p className="flex justify-between text-[17px] font-bold"><span>Subtotal</span><span className="tabular-nums">{money(subtotal)}</span></p>
               <p className="mt-1 text-[14px] text-mute" role="status">{demo ? 'This is a demo. No order was placed and nothing was charged.' : 'Shipping and taxes are added at checkout.'}</p>
-              <button type="button" disabled={!cart.length} onClick={() => setDemo(true)} className="mt-4 h-14 w-full rounded-full bg-ink text-[16px] font-semibold text-white disabled:opacity-35">Checkout</button>
+              <button type="button" disabled={!cart.length} onClick={() => setDemo(true)} className="mt-4 h-14 w-full rounded-[3px] bg-ink text-[16px] font-semibold text-white disabled:opacity-35">Checkout</button>
             </div>
           </motion.aside>
         </>

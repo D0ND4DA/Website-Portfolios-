@@ -1,10 +1,6 @@
 import * as THREE from 'three';
-import { ALL, type Product } from '@/data/products';
+import type { Product } from '@/data/products';
 import { assetUrl } from './assetUrl';
-
-export interface Art { map: THREE.Texture; shadow: THREE.Texture; body: THREE.BufferGeometry }
-const cache = new Map<string, Art>();
-export const getArt = (p: Product) => cache.get(p.id)!;
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((done, fail) => {
@@ -48,25 +44,13 @@ function inflate(img: CanvasImageSource, depth: number) {
   return geo;
 }
 
-function blurredShadow(img: CanvasImageSource) {
-  const c = document.createElement('canvas'); c.width = c.height = 160;
-  const g = c.getContext('2d')!;
-  // Stacked faint copies work everywhere; canvas blur is missing in older Safari.
-  g.globalAlpha = .035;
-  for (let r = 1; r <= 14; r += 1) for (let a = 0; a < 8; a++) g.drawImage(img, 20 + Math.cos(a * .785) * r, 20 + Math.sin(a * .785) * r, 120, 120);
-  g.globalAlpha = 1; g.globalCompositeOperation = 'source-in'; g.fillStyle = '#2a2118'; g.fillRect(0, 0, 160, 160);
-  return new THREE.CanvasTexture(c);
-}
-
 const DEPTH = { clothing: .2, caps: .3, bags: .22, shoes: .17 };
 
-export async function loadArt(onProgress: (done: number) => void) {
-  let done = 0;
-  await Promise.all(ALL.map(async (p) => {
-    const img = await loadImage(assetUrl(p.image));
-    const map = new THREE.Texture(img);
-    map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
-    cache.set(p.id, { map, shadow: blurredShadow(img), body: inflate(img, DEPTH[p.category]) });
-    onProgress(++done / ALL.length);
-  }));
+/** A product shown from its picture: used for anything that has no 3D model yet. */
+export async function loadRelief(p: Product): Promise<THREE.Object3D> {
+  const img = await loadImage(assetUrl(p.image)), map = new THREE.Texture(img);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
+  const mesh = new THREE.Mesh(inflate(img, DEPTH[p.category]), new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .06, roughness: .9, side: THREE.DoubleSide }));
+  mesh.scale.set(p.size, p.size, 1);
+  return mesh;
 }

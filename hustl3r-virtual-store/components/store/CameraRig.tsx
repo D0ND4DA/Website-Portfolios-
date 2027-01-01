@@ -45,9 +45,9 @@ export function CameraRig() {
       const hero = items[Math.min(selected, items.length - 1)].size * zone.heroScale;
       const gap = Math.max(zone.gap, (hero * (detail && tall ? 1.3 : 1.1)) / (2 * half * aspect));
       r.gap = r.t < .05 ? gap : damp(r.gap, gap, 6, dt);
-      // With the card open the piece sits left of it, or above it on a phone.
+      // With the card open the piece sits left of it, or above it on a phone. Phones also look lower along the rail, clear of the wall logo.
       r.shiftX = damp(r.shiftX, detail && !tall ? gap * half * aspect * .4 : 0, 6, dt);
-      r.shiftY = damp(r.shiftY, detail && tall ? -gap * half * .36 : 0, 6, dt);
+      r.shiftY = damp(r.shiftY, tall && detail ? -gap * half * .36 : tall && zone.follow === 1 ? -.46 : 0, 6, dt);
       const [cx, cy] = wallCentre(zone, Math.min(items.length - 1, Math.max(0, live.scroll)));
       goal.set(cx + r.shiftX, cy + r.shiftY, zone.slots[0].z + zone.pop + r.gap);
       goal.applyAxisAngle(THREE.Object3D.DEFAULT_UP, zone.yaw).add(new THREE.Vector3(...zone.position));
@@ -57,7 +57,7 @@ export function CameraRig() {
     r.t = Math.min(MOVE, r.t + dt);
     const k = easeInOutCubic(r.t / MOVE);
     r.pos.lerpVectors(r.from, goal, k); r.yaw = r.fromYaw + (yaw - r.fromYaw) * k;
-    camera.position.copy(r.pos); camera.rotation.set(view === 'store' ? -.02 * k : 0, r.yaw, 0);
+    camera.position.copy(r.pos); camera.rotation.set(view === 'store' ? -.035 * k : 0, r.yaw, 0);
 
     if (++r.frames === 3) useStore.setState({ ready: true });
   });

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { live } from '@/lib/motion';
 import { PRODUCTS, findProduct, type Category, type Product } from '@/data/products';
 
 export type View = 'store' | Category;
@@ -11,6 +12,8 @@ interface State {
   detail: boolean;
   cartOpen: boolean;
   ready: boolean;
+  /** Set when the 3D shop could not be loaded. */
+  failed: boolean;
   progress: number;
   cart: CartLine[];
   go: (view: View, selected?: number) => void;
@@ -28,12 +31,12 @@ const clamp = (i: number, max: number) => Math.min(max, Math.max(0, i));
 export const useStore = create<State>()(
   persist(
     (set) => ({
-      view: 'store', selected: 0, detail: false, cartOpen: false, ready: false, progress: 0, cart: [],
+      view: 'store', selected: 0, detail: false, cartOpen: false, ready: false, failed: false, progress: 0, cart: [],
       // Walls open on a piece near the middle, so there is something on both sides of it.
       go: (view, selected) => set({ view, selected: clamp(selected ?? Math.floor(last(view) / 2), last(view)), detail: false }),
-      select: (i) => set((s) => ({ selected: clamp(i, last(s.view)) })),
-      step: (by) => set((s) => ({ selected: clamp(s.selected + by, last(s.view)) })),
-      setDetail: (detail) => set((s) => ({ detail: detail && s.view !== 'store' })),
+      select: (i) => { live.turn = 0; set((s) => ({ selected: clamp(i, last(s.view)) })); },
+      step: (by) => { live.turn = 0; set((s) => ({ selected: clamp(s.selected + by, last(s.view)) })); },
+      setDetail: (detail) => { live.turn = 0; set((s) => ({ detail: detail && s.view !== 'store' })); },
       setCartOpen: (cartOpen) => set({ cartOpen }),
       add: (id, size) => set((s) => {
         const hit = s.cart.some((l) => l.id === id && l.size === size);

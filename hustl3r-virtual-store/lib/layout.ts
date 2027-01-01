@@ -14,6 +14,9 @@ export interface Zone {
   yaw: number;
   slots: Slot[];
   columns: number;
+  /** Display scale, and how a piece sits at its slot: on a shelf, hanging from a hook, or centred. */
+  scale: number;
+  sits: ('shelf' | 'hook' | 'centre')[];
   /** Resting pose: clothes hang edge-on, everything else faces out. */
   restTurn: number;
   heroTurn: [number, number, number];
@@ -29,28 +32,29 @@ export interface Zone {
 const grid = (cols: number, rows: number, dx: number, dy: number, cx: number, cy: number, z: number): Slot[] =>
   Array.from({ length: cols * rows }, (_, i) => ({ x: cx + ((i % cols) - (cols - 1) / 2) * dx, y: cy + ((rows - 1) / 2 - Math.floor(i / cols)) * dy, z }));
 
-export const RAIL = { y: 2.06, z: .44, half: 3.75, step: .74 };
+export const RAIL = { y: 2.06, z: .44, step: .74 };
+const all = <T,>(n: number, v: T) => Array<T>(n).fill(v);
 
 export const ZONES: Record<Category, Zone> = {
   clothing: {
-    position: [0, 0, ROOM.front], yaw: 0, columns: 10,
+    position: [0, 0, ROOM.front], yaw: 0, columns: 10, scale: 1.12, sits: all(10, 'centre'),
     slots: Array.from({ length: 10 }, (_, i) => ({ x: (i - 4.5) * RAIL.step, y: RAIL.y - .55, z: RAIL.z })),
-    restTurn: 1.02, heroTurn: [0, 0, 0], heroScale: 1.14, pop: 1.25, gap: 2.15, centre: [0, 1.4], follow: 1,
+    restTurn: 1.02, heroTurn: [0, 0, 0], heroScale: 1.04, pop: 1.25, gap: 2.15, centre: [0, 1.4], follow: 1,
   },
   shoes: {
-    position: [ROOM.halfWidth, 0, -1.9], yaw: -Math.PI / 2, columns: 3,
-    slots: grid(3, 3, .82, .66, 0, 1.5, .17),
-    restTurn: 0, heroTurn: [.1, -.32, .14], heroScale: 1.62, pop: 1.0, gap: 2.1, centre: [0, 1.46], follow: .3,
+    position: [ROOM.halfWidth, 0, -1.9], yaw: -Math.PI / 2, columns: 3, scale: 1.45, sits: all(9, 'shelf'),
+    slots: grid(3, 3, .66, .54, 0, 1.37, .15),
+    restTurn: 0, heroTurn: [.16, -.5, .06], heroScale: 1.75, pop: 1.0, gap: 1.95, centre: [0, 1.55], follow: .3,
   },
   caps: {
-    position: [ROOM.halfWidth, 0, 2.5], yaw: -Math.PI / 2, columns: 4,
-    slots: grid(4, 2, .62, .68, 0, 1.6, .1),
-    restTurn: 0, heroTurn: [.06, -.22, 0], heroScale: 1.6, pop: 1.0, gap: 1.7, centre: [0, 1.52], follow: .3,
+    position: [ROOM.halfWidth, 0, 2.5], yaw: -Math.PI / 2, columns: 4, scale: 1.55, sits: all(8, 'centre'),
+    slots: grid(4, 2, .5, .58, 0, 1.6, .22),
+    restTurn: 0, heroTurn: [.12, -.42, 0], heroScale: 1.85, pop: .9, gap: 1.5, centre: [0, 1.52], follow: .3,
   },
   bags: {
-    position: [-ROOM.halfWidth, 0, -.9], yaw: Math.PI / 2, columns: 3,
-    slots: [...grid(3, 1, 1, 1, 0, 2.3, .09), ...grid(3, 2, 1, .78, 0, 1.06, .26)],
-    restTurn: 0, heroTurn: [.03, -.26, 0], heroScale: 1.5, pop: 1.1, gap: 2.3, centre: [0, 1.45], follow: .3,
+    position: [-ROOM.halfWidth, 0, -.9], yaw: Math.PI / 2, columns: 3, scale: 1.25, sits: [...all<'hook'>(3, 'hook'), ...all<'shelf'>(6, 'shelf')],
+    slots: [...grid(3, 1, 1, 1, 0, 2.66, .075), ...grid(3, 2, 1.02, .78, 0, .79, .25)],
+    restTurn: 0, heroTurn: [.05, -.42, 0], heroScale: 1.42, pop: 1.1, gap: 2.6, centre: [0, 1.5], follow: .3,
   },
 };
 

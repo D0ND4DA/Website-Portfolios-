@@ -11,15 +11,26 @@ npm start        # serves /out
 
 ## Changing the store
 
-- **Products:** `data/products.ts` holds names, prices, colorways, sizes and image paths. The order there is the order on the wall.
-- **Images:** replace any file in `public/products/`, keeping its name. Use a square, transparent PNG, 800px or larger, with the product facing front. Flat images are given depth automatically (`lib/art.ts`).
-- **Room:** wall positions, camera distances and the pop-forward pose are in `lib/layout.ts`.
+- **Products:** `data/products.ts` holds names, prices, colorways, sizes, cloth and fit. The order there is the order on the wall.
+- **Colours and prints:** `lib/looks.ts` says which 3D pattern each product is cut from, its fabric, and the colour of every part. Change a hex value and the 3D piece changes.
+- **Using a photo instead:** put a square, transparent, front-facing PNG (800px or larger) in `public/products/` and delete that product's entry in `lib/looks.ts`. The photo is then given depth and hung in the store (`lib/relief.ts`). If you keep the entry, the picture is only used in the cart.
+- **Room:** wall positions, display scale and the pop-forward pose are in `lib/layout.ts`. The light in `public/room/` was calculated in advance for this exact layout, so moving shelves or the rail means recalculating it.
 - **Logo:** `lib/logo.ts` was traced from a garment photo. Swap in the original vector when available.
+
+Models and the room are stored gzipped (`.glb.gz`) and unpacked in the browser. They work whether or not the host adds its own compression header.
+
+## Credits
+
+- **Shoe model:** "Materials Variants Shoe", © 2021 Shopify, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from the [Khronos glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe). Recoloured and compressed. The licence requires this credit to stay with any public version. It is a stand-in, not a HUSTL3R shoe.
+- **Fabric, oak, plaster and concrete textures:** [Poly Haven](https://polyhaven.com), CC0.
+- Garments, caps, bags and the room were made for this project.
 
 ## Assumptions
 
 - The brief described a Nike store. This is built as HUSTL3R University instead: no Nike marks, product names or slogans. Colors and order follow the brief.
 - All products, prices and images are placeholders. The Crest Crewneck is based on the real garment.
+- Cloth and fit descriptions are placeholders too.
+- All nine shoes share one silhouette, so they are one product in nine colours.
 - Clothing uses XS to XXL. Caps, shoes and bags use sizes that suit them.
 - Checkout is a demo: it takes no payment and places no order. The cart is saved in the browser.
 - The header and wall logo use the brand's own lettering in place of a bold italic condensed wordmark.

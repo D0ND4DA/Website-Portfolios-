@@ -7,9 +7,9 @@ export interface Product {
   category: Category;
   price: number;
   sizes: string[];
-  /** Square transparent PNG in /public. Replace the file, keep the name, and it appears in the store. */
+  /** Square transparent PNG in /public, used in the cart. Products without a 3D look (lib/looks.ts) are shown in the store from this picture too. */
   image: string;
-  /** Width of the square image in the room, in metres. */
+  /** Width in the room, in metres, before it is picked. */
   size: number;
 }
 
@@ -45,7 +45,7 @@ export const PRODUCTS: Record<Category, Product[]> = {
     ['lined-volt', 'Two-a-Days Lined Jacket', 'Black/Volt', 125],
     ['halfzip-green', 'Library Half-Zip Fleece', 'Dark Green/Cream', 74],
   ]),
-  caps: line('caps', CAP, .54, [
+  caps: line('caps', CAP, .36, [
     ['cap-blue', 'Monogram Cap', 'Royal Blue/White', 32],
     ['cap-red', 'Monogram Cap', 'Varsity Red/White', 32],
     ['cap-purple', 'Monogram Cap', 'Court Purple/Lilac', 32],
@@ -55,26 +55,26 @@ export const PRODUCTS: Record<Category, Product[]> = {
     ['cap-orange', 'Homecoming Two-Tone Cap', 'Orange/Purple', 38],
     ['cap-black', 'Night Class Cap', 'Black/Teal', 34],
   ]),
-  bags: line('bags', ONE, .7, [
-    ['cross-teal', 'Hall Pass Crossbody', 'Teal/Navy', 38, .62],
-    ['cross-black', 'Hall Pass Crossbody', 'Black/White', 38, .62],
-    ['cross-orange', 'Hall Pass Crossbody', 'Orange/White', 38, .62],
+  bags: line('bags', ONE, .6, [
+    ['cross-teal', 'Hall Pass Crossbody', 'Teal/Navy', 38, .5],
+    ['cross-black', 'Hall Pass Crossbody', 'Black/White', 38, .5],
+    ['cross-orange', 'Hall Pass Crossbody', 'Orange/White', 38, .5],
     ['pack-volt', 'Commuter Backpack', 'Volt/Graphite', 84],
     ['pack-blue', 'Commuter Backpack', 'Campus Blue/Navy', 84],
     ['pack-coral', 'Commuter Backpack', 'Coral/Brick', 84],
     ['pack-pink', 'Commuter Backpack', 'Soft Pink/Plum', 84],
     ['pack-white', 'Crest Backpack', 'White/Full Crest', 92],
-    ['duffel-red', 'Away Game Duffel', 'Varsity Red/Black', 96, .78],
+    ['duffel-red', 'Away Game Duffel', 'Varsity Red/Black', 96, .7],
   ]),
-  shoes: line('shoes', SHOE, .6, [
-    ['shoe-court-white', 'Quad Low', 'White/Navy/Gum', 95],
+  shoes: line('shoes', SHOE, .46, [
+    ['shoe-court-white', 'Early Shift Runner', 'Chalk/Navy/Gum', 120],
     ['shoe-run-volt', 'Early Shift Runner', 'Volt/Graphite', 120],
-    ['shoe-high-red', 'Drumline High', 'White/Varsity Red', 130],
+    ['shoe-high-red', 'Early Shift Runner', 'Varsity Red/Cream', 120],
     ['shoe-run-blue', 'Early Shift Runner', 'Royal Blue/Orange', 120],
-    ['shoe-court-navy', 'Quad Low', 'Navy/Teal/Gum', 95],
+    ['shoe-court-navy', 'Early Shift Runner', 'Navy/Teal/Gum', 120],
     ['shoe-run-pink', 'Early Shift Runner', 'Soft Pink/Rose', 120],
-    ['shoe-high-black', 'Drumline High', 'Black/White', 130],
-    ['shoe-court-green', 'Quad Low', 'White/Field Green/Gum', 95],
+    ['shoe-high-black', 'Early Shift Runner', 'Black/Cream', 120],
+    ['shoe-court-green', 'Early Shift Runner', 'Field Green/Cream/Gum', 120],
     ['shoe-run-orange', 'Early Shift Runner', 'Orange/Purple', 120],
   ]),
 };
@@ -82,3 +82,32 @@ export const PRODUCTS: Record<Category, Product[]> = {
 export const ALL = Object.values(PRODUCTS).flat();
 export const findProduct = (id: string) => ALL.find((p) => p.id === id);
 export const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+/** Cloth and fit, by product name. Placeholder copy: replace it with the real spec before selling. */
+const MADE: Record<string, [cloth: string, fit: string]> = {
+  'Freshman Tee': ['Midweight cotton jersey', 'Regular, true to size'],
+  'Crest Crewneck': ['Brushed-back cotton fleece', 'Relaxed through the body'],
+  'Varsity Tech Full-Zip Jacket': ['Smooth double-knit fleece', 'Regular, room for a tee'],
+  'Track Meet Long-Sleeve Running Top': ['Light stretch knit', 'Close, built to move'],
+  'Solo Monogram Sweatshirt': ['Brushed-back cotton fleece', 'Relaxed through the body'],
+  'Summit Ultralight Down Jacket': ['Quilted nylon shell', 'Regular, layers easily'],
+  'Dorm Pullover Fleece Hoodie': ['Brushed-back cotton fleece', 'Relaxed, drop shoulder'],
+  'Faculty Corduroy Coaches Jacket': ['Cotton corduroy, snap front', 'Boxy, sits at the hip'],
+  'Two-a-Days Lined Jacket': ['Woven shell, mesh lining', 'Regular, room for a hoodie'],
+  'Library Half-Zip Fleece': ['High-pile fleece', 'Relaxed, stand collar'],
+  'Monogram Cap': ['Cotton twill', 'Six panels, adjustable strap'],
+  'Crest Cap': ['Cotton twill', 'Six panels, adjustable strap'],
+  'Commencement Cap': ['Cotton twill, contrast brim', 'Six panels, adjustable strap'],
+  'Groundskeeper Cap': ['Cotton corduroy', 'Six panels, adjustable strap'],
+  'Homecoming Two-Tone Cap': ['Cotton twill, contrast brim', 'Six panels, adjustable strap'],
+  'Night Class Cap': ['Cotton twill', 'Six panels, adjustable strap'],
+  'Hall Pass Crossbody': ['Coated canvas', 'Phone, keys, wallet'],
+  'Commuter Backpack': ['Coated canvas', 'Fits a 15-inch laptop'],
+  'Crest Backpack': ['Coated canvas', 'Fits a 15-inch laptop'],
+  'Away Game Duffel': ['Coated canvas', 'Weekend size, carry-on'],
+  'Early Shift Runner': ['Knit upper, foam sole', 'True to size'],
+};
+export const madeOf = (p: Product) => MADE[p.name];
+
+/** The same piece in its other colours, in wall order. */
+export const colours = (p: Product) => PRODUCTS[p.category].map((item, index) => ({ item, index })).filter(({ item }) => item.name === p.name);
