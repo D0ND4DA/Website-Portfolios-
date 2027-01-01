@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { ROOM } from '@/lib/layout';
 import { getRoom } from '@/lib/models';
-import { poster, productPoster } from '@/lib/signs';
 import { Poster } from './parts';
 
 const D = ROOM.back - ROOM.front, MID = (ROOM.back + ROOM.front) / 2, W = ROOM.halfWidth * 2, H = ROOM.height;
@@ -79,7 +78,6 @@ export function StoreRoom() {
       shell: SHELL.map((s) => ({ ...s, geo: panel(...s.size), mat: new THREE.MeshBasicMaterial({ color: s.tone, map: tiled(maps[`${s.grain}-map`], s.size[0] / 2.2, s.size[1] / 2.2), ...glow(maps[s.id]) }) })),
       floor: { geo: panel(W, D), mat: new THREE.MeshBasicMaterial({ color: FLOOR, map: tiled(maps['floor-map'], W / 2.8, D / 2.8), ...glow(maps.floor) }) },
       fittings: Object.keys(parts).map((k) => ({ k, node: nodes[k], mat: mats[k.split('_')[0]] ?? mats.white })),
-      early: poster(['YOU’RE', 'EARLY.', 'GOOD.'], '#17181b', '#f6f2ea'), crew: productPoster('IN SESSION'),
     };
   }, [parts, nodes, maps, env]);
   return (
@@ -88,8 +86,8 @@ export function StoreRoom() {
       {mirror ? <MirrorFloor /> : <mesh position={[0, 0, MID]} rotation-x={-Math.PI / 2} geometry={made.floor.geo} material={made.floor.mat} />}
       {made.fittings.map(({ k, node, mat }) => <mesh key={k} geometry={node.geometry} material={mat} position={node.position} scale={node.scale} />)}
       {[-1.15, 1.15].map((x) => <mesh key={x} position={[x, H - .004, .6]} rotation-x={Math.PI / 2}><planeGeometry args={[.26, 6.4]} /><meshBasicMaterial color={[3, 2.95, 2.85]} /></mesh>)}
-      <Poster map={made.early} z={1} size={[.86, 1.19]} />
-      <Poster map={made.crew} z={2.3} size={[.74, 1.02]} />
+      <Poster map={maps['poster-creamsicle']} z={1} size={[.86, 1.19]} />
+      <Poster map={maps['poster-watermelon']} z={2.3} size={[.74, 1.02]} />
     </>
   );
 }

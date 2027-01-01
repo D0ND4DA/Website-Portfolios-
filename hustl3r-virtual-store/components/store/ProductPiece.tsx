@@ -11,7 +11,7 @@ import { softShadow } from './parts';
 
 /** One product on its wall. When picked it springs forward, turns to face the shopper and grows. */
 export function ProductPiece({ product, index, children }: { product: Product; index: number; children?: ReactNode }) {
-  const zone = ZONES[product.category], slot = zone.slots[index], onRail = zone.follow === 1;
+  const zone = ZONES[product.category], slot = zone.slots[index], onRail = zone.follow === 1, about = LOOKS[product.id]?.face === 'back' ? Math.PI : 0;
   const group = useRef<THREE.Group>(null), cast = useRef<THREE.Mesh>(null), contact = useRef<THREE.Mesh>(null);
   const pop = useRef<Spring>({ v: 0, s: 0 }), push = useRef(0), hover = useRef(0), turn = useRef(0);
 
@@ -44,7 +44,7 @@ export function ProductPiece({ product, index, children }: { product: Product; i
     );
     // hung clothes keep the same three-quarter view wherever the shopper stands
     const toward = onRail ? Math.max(-.75, Math.min(.75, Math.atan2(camera.position.x - slot.x, camera.position.z - zone.position[2] - slot.z))) : 0;
-    g.rotation.set(zone.heroTurn[0] * k, (zone.restTurn + toward) * (1 - k) + zone.heroTurn[1] * k + turn.current, zone.heroTurn[2] * k);
+    g.rotation.set(zone.heroTurn[0] * k, about + (zone.restTurn + toward) * (1 - k) + zone.heroTurn[1] * k + turn.current, zone.heroTurn[2] * k);
     g.scale.setScalar(1 + (zone.heroScale - 1) * k);
 
     // the shadow on the wall spreads and softens as the piece comes off it

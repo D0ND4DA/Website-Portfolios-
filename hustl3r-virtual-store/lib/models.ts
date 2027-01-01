@@ -54,12 +54,12 @@ function surroundings(gl: THREE.WebGLRenderer) {
 
 const TRIM = new Set(['tape', 'strap', 'piping', 'band', 'cord', 'neckseam']);
 
-function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, env: THREE.Texture): THREE.Material {
+function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, prints: Record<string, THREE.Texture>, env: THREE.Texture): THREE.Material {
   const base = { envMap: env, vertexColors: true, side: THREE.DoubleSide };
   const color = new THREE.Color(look.colors[part] ?? look.colors.main);
   if (part.startsWith('print')) {
-    const { art, inks } = look.print!, map = paint(512, 540, (g) => drawEmblem(g, 512, 540, art, inks));
-    map.colorSpace = THREE.SRGBColorSpace; map.repeat.setScalar(UV);
+    const own = look.prints?.[part.slice(6)], map = own ? prints[own] : paint(512, 540, (g) => drawEmblem(g, 512, 540, look.print!.art, look.print!.inks));
+    if (!own) { map.colorSpace = THREE.SRGBColorSpace; map.repeat.setScalar(UV); }
     return new THREE.MeshStandardMaterial({ ...base, map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .62, envMapIntensity: .8 });
   }
   if (part === 'metal' || part === 'teeth' || part === 'snap') return new THREE.MeshStandardMaterial({ ...base, color, metalness: part === 'snap' ? 0 : .85, roughness: .32 });
@@ -78,10 +78,11 @@ function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, e
 
 export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: number) => void) {
   const loader = new GLTFLoader(), cloth: Record<string, THREE.Texture> = { rib: ribbing() }, maps: Record<string, THREE.Texture> = {};
-  const shapes: Record<string, THREE.Object3D> = {}, reliefs: Record<string, THREE.Object3D> = {};
+  const prints: Record<string, THREE.Texture> = {}, shapes: Record<string, THREE.Object3D> = {}, reliefs: Record<string, THREE.Object3D> = {};
   const shape = async (key: string, path: string) => { shapes[key] = (await loader.parseAsync(await assetBytes(path), '')).scene; };
   const jobs: (() => Promise<unknown>)[] = [() => shape('room', '/room/room.glb.gz')];
   for (const k of SHELL) jobs.push(async () => { maps[k] = await texture(`/room/${k}.jpg`, true); if (k === 'fixtures') { maps[k].repeat.setScalar(UV); maps[k].channel = 1; } });
+  for (const k of ['creamsicle', 'watermelon']) jobs.push(async () => { maps[`poster-${k}`] = await texture(`/posters/${k}.jpg`, true); maps[`poster-${k}`].flipY = true; });
   for (const k of ['oak', 'plaster', 'floor']) jobs.push(async () => { maps[`${k}-map`] = await texture(`/textures/${k}.jpg`, true, 1); });
   for (const f of Object.keys(CLOTH) as Fabric[]) {
     const k = UV / CLOTH[f][0];
@@ -91,6 +92,7 @@ export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: num
   for (const m of used) jobs.push(() => shape(m, `/models/${m}.glb.gz`));
   for (const p of ALL) {
     const look = LOOKS[p.id];
+    for (const art of Object.values(look?.prints ?? {})) if (!(art in prints)) { prints[art] = null!; jobs.push(async () => { prints[art] = await texture(`/prints/${art}.webp`, true); prints[art].repeat.setScalar(UV); }); }
     if (!look) jobs.push(async () => { reliefs[p.id] = await loadRelief(p); });
   }
   let done = 0;
@@ -105,7 +107,8 @@ export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: num
     if (look) object.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.raycast = () => {};
-      o.material = dress(look, o.name, cloth, env);
+      if (o.name.startsWith('print') && look.prints && !look.prints[o.name.slice(6)]) { o.visible = false; return; }
+      o.material = dress(look, o.name, cloth, prints, env);
       if (o.name.startsWith('print')) o.renderOrder = 1;
     });
     const box = new THREE.Box3().setFromObject(object);

@@ -10,27 +10,37 @@ export interface Look {
   colors: Record<string, string>;
   /** `crest` is the full emblem; `mono` is the HU monogram. Colours: ink, then second ink, then outline. */
   print?: { art: 'crest' | 'mono'; inks: [string, string?, string?] };
+  /** Finished artwork from /public/prints, by print area. Areas that are not listed stay bare cloth. */
+  prints?: Record<string, string>;
+  /** Show this side first. `both` says the other side is worth turning round for. */
+  face?: 'back'; both?: boolean;
+  /** Joggers hang from clips. */
+  clips?: boolean;
   /** 0 is matte cloth, 1 is a sleek shell. */
   shine?: number;
 }
 
 const NAVY = '#1c2740', CREAM = '#efe6d2', TEAL = '#5fb3ad', INK = '#17181b', STEEL = '#b9bcc0';
 const knit = (main: string, rib: string, more: Record<string, string> = {}) => ({ main, rib, collar: rib, neckseam: rib, ...more });
-const zip = { tape: INK, teeth: STEEL, metal: STEEL };
+const tee = (shirt: string, prints: Record<string, string>, more: Partial<Look> = {}): Look => ({ model: 'tee', fabric: 'jersey', colors: knit(shirt, shirt), prints, ...more });
 const cap = (main: string, brim = main, more: Record<string, string> = {}) => ({ main, brim, under: brim, button: brim, eyelet: main, band: INK, hole: '#0c0c0d', strap: main, metal: STEEL, ...more });
 const bag = (main: string, panel = main, trim = INK) => ({ main, panel, strapmain: panel, strap: trim, piping: trim, tape: trim, teeth: STEEL, metal: STEEL });
 
 export const LOOKS: Record<string, Look> = {
-  'tee-white': { model: 'tee', fabric: 'jersey', colors: knit('#f3f0ea', '#f3f0ea', { collar: NAVY, neckseam: NAVY }), print: { art: 'crest', inks: [NAVY, NAVY] } },
+  'paper-cream': tee('#f2ede2', { tall: 'cp-green' }),
   'crew-slate': { model: 'crew', fabric: 'sweat', colors: knit('#2c3850', '#273248'), print: { art: 'crest', inks: [CREAM, TEAL, '#232d42'] } },
-  'fullzip-red': { model: 'fullzip', fabric: 'sweat', colors: knit('#b3202b', INK, zip), print: { art: 'mono', inks: [INK] } },
-  'longsleeve-neon': { model: 'run', fabric: 'jersey', colors: knit('#9fe03a', '#1f4d33'), print: { art: 'mono', inks: ['#1f4d33'] }, shine: .25 },
-  'crew-royal': { model: 'crew-mono', fabric: 'sweat', colors: knit('#2147a6', '#1d3f95'), print: { art: 'mono', inks: ['#f5f2ec'] } },
-  'puffer-orange': { model: 'puffer', fabric: 'canvas', colors: knit('#ee6a1c', '#ee6a1c', { collarmain: '#33363b', ...zip, tape: '#33363b' }), print: { art: 'mono', inks: ['#33363b'] }, shine: .75 },
-  'hoodie-sky': { model: 'hoodie', fabric: 'sweat', colors: knit('#9dbfdd', '#93b6d6', { cord: NAVY, metal: STEEL }), print: { art: 'crest', inks: [NAVY, NAVY] } },
-  'coach-brown': { model: 'coach', fabric: 'cord', colors: { main: '#6b4731', collarmain: '#6b4731', neckseam: '#4f3322', snap: CREAM }, print: { art: 'mono', inks: [CREAM] } },
-  'lined-volt': { model: 'windrunner', fabric: 'canvas', colors: { main: '#1d1e21', collarmain: '#c8e233', neckseam: '#c8e233', tape: '#c8e233', teeth: '#2b2c30', metal: '#c8e233' }, print: { art: 'mono', inks: ['#c8e233'] }, shine: .5 },
-  'halfzip-green': { model: 'halfzip', fabric: 'fleece', colors: { main: '#21472f', rib: '#1c3d28', collarmain: '#21472f', neckseam: CREAM, tape: CREAM, teeth: STEEL, metal: STEEL }, print: { art: 'mono', inks: [CREAM] } },
+  'paper-brown': tee('#3a281c', { tall: 'cp-orange' }),
+  'rose-purple': tee('#1f1256', { back: 'rose-sunset' }, { face: 'back' }),
+  lemonade: tee('#17181c', { wide: 'cp-lemon' }),
+  'paper-sky': tee('#86b3e0', { tall: 'cp-blue' }),
+  'varsity-crew': { model: 'varsity', fabric: 'sweat', colors: knit('#17181c', '#141519'), prints: { chest: 'v-chest', sleeve: 'v-sleeve' } },
+  'varsity-jogger': { model: 'jogger', fabric: 'sweat', colors: { main: '#17181c', rib: '#141519', neckseam: '#0f0f10', cord: '#1d1e22', metal: '#2b2b2d' }, prints: { leg: 'v-leg', gold: 'v-gold' }, clips: true },
+  creamsicle: tee('#d3cabb', { tall: 'cp-cream' }),
+  'rose-royal': tee('#1f4a9e', { back: 'rose-royal', badge: 'badge' }, { face: 'back', both: true }),
+  watermelon: tee('#2b9a49', { wide: 'cp-melon' }),
+  'paper-black': tee('#1f2024', { tall: 'cp-grey' }),
+  'rose-periwinkle': tee('#6274c4', { back: 'rose-sunset' }, { face: 'back' }),
+  'sea-to-sea': tee('#17181c', { sea: 'sea' }),
 
   'cap-blue': { model: 'cap', fabric: 'canvas', colors: cap('#2147a6'), print: { art: 'mono', inks: ['#f5f2ec'] } },
   'cap-red': { model: 'cap', fabric: 'canvas', colors: cap('#ab1f2a'), print: { art: 'mono', inks: ['#f5f2ec'] } },

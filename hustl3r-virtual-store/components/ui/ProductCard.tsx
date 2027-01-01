@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useAnimationControls } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, PRODUCTS, colours, madeOf, money, type Product } from '@/data/products';
 import { LOOKS } from '@/lib/looks';
+import { live } from '@/lib/motion';
 import { currentProduct, useStore } from '@/store/useStore';
 
 function Arrow({ way, disabled }: { way: -1 | 1; disabled: boolean }) {
@@ -19,7 +20,7 @@ function Arrow({ way, disabled }: { way: -1 | 1; disabled: boolean }) {
 function Details({ product }: { product: Product }) {
   const add = useStore((s) => s.add), setCartOpen = useStore((s) => s.setCartOpen);
   const [size, setSize] = useState(product.sizes.length === 1 ? product.sizes[0] : '');
-  const [added, setAdded] = useState(false), [ask, setAsk] = useState(false);
+  const [added, setAdded] = useState(false), [ask, setAsk] = useState(false), [flipped, setFlipped] = useState(false);
   const shake = useAnimationControls();
   const select = useStore((s) => s.select), family = colours(product), made = madeOf(product);
 
@@ -27,7 +28,7 @@ function Details({ product }: { product: Product }) {
     if (!size) { setAsk(true); void shake.start({ x: [0, -9, 8, -6, 4, 0], transition: { duration: .38 } }); return; }
     add(product.id, size); setAdded(true);
   };
-  useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(false), 4000); return () => clearTimeout(t); }, [added]);
+  useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(false), 9000); return () => clearTimeout(t); }, [added]);
 
   return (
     <motion.div initial={{ opacity: 0, x: 22 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -22 }} transition={{ duration: .18 }}>
@@ -46,6 +47,9 @@ function Details({ product }: { product: Product }) {
           </div>
         )}
       </div>
+      {LOOKS[product.id]?.both && (
+        <button type="button" onClick={() => { live.turn += Math.PI; setFlipped((v) => !v); }} className="mt-1 h-9 text-[15px] font-semibold underline underline-offset-4">{flipped ? 'See the back' : 'See the front'}</button>
+      )}
       {made && (
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-5 gap-y-0.5 text-[15px] max-sm:hidden">
           <dt className="text-mute">Made of</dt><dd>{made[0]}</dd><dt className="text-mute">Fit</dt><dd>{made[1]}</dd>
