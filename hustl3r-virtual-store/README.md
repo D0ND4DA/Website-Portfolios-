@@ -21,7 +21,6 @@ Models and the room are stored gzipped (`.glb.gz`) and unpacked in the browser. 
 
 ## Credits
 
-- **Shoe model:** "Materials Variants Shoe", © 2021 Shopify, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from the [Khronos glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe). Recoloured and compressed. The licence requires this credit to stay with any public version. It is a stand-in, not a HUSTL3R shoe.
 - **Fabric, oak, plaster and concrete textures:** [Poly Haven](https://polyhaven.com), CC0.
 - Garments, caps, bags and the room were made for this project.
 
@@ -30,8 +29,7 @@ Models and the room are stored gzipped (`.glb.gz`) and unpacked in the browser. 
 - The brief described a Nike store. This is built as HUSTL3R University instead: no Nike marks, product names or slogans. Colors and order follow the brief.
 - All products, prices and images are placeholders. The Crest Crewneck is based on the real garment.
 - Cloth and fit descriptions are placeholders too.
-- All nine shoes share one silhouette, so they are one product in nine colours.
-- Clothing uses XS to XXL. Caps, shoes and bags use sizes that suit them.
+- Clothing uses XS to XXL. Caps and bags use sizes that suit them.
 - Checkout is a demo: it takes no payment and places no order. The cart is saved in the browser.
 - The header and wall logo use the brand's own lettering in place of a bold italic condensed wordmark.
 - With "reduce motion" switched on, the camera cuts between views instead of gliding.

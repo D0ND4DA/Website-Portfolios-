@@ -12,7 +12,6 @@ import { BagWall } from './BagWall';
 import { CameraRig } from './CameraRig';
 import { CapWall } from './CapWall';
 import { ClothingWall } from './ClothingWall';
-import { ShoeWall } from './ShoeWall';
 import { StoreRoom } from './StoreRoom';
 
 /** Waits for the models, then shows the shop. */
@@ -45,7 +44,6 @@ export function StoreCanvas() {
         <pointLight position={[2.4, 3.2, 3.6]} intensity={.45} decay={0} color="#eef2ff" />
         <StoreRoom />
         <ClothingWall />
-        <ShoeWall />
         <BagWall />
         <CapWall />
       </Loaded>

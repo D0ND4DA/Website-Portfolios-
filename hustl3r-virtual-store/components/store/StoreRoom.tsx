@@ -88,8 +88,8 @@ export function StoreRoom() {
       {mirror ? <MirrorFloor /> : <mesh position={[0, 0, MID]} rotation-x={-Math.PI / 2} geometry={made.floor.geo} material={made.floor.mat} />}
       {made.fittings.map(({ k, node, mat }) => <mesh key={k} geometry={node.geometry} material={mat} position={node.position} scale={node.scale} />)}
       {[-1.15, 1.15].map((x) => <mesh key={x} position={[x, H - .004, .6]} rotation-x={Math.PI / 2}><planeGeometry args={[.26, 6.4]} /><meshBasicMaterial color={[3, 2.95, 2.85]} /></mesh>)}
-      <Poster map={made.early} z={.28} size={[.86, 1.19]} />
-      <Poster map={made.crew} z={4.36} size={[.74, 1.02]} />
+      <Poster map={made.early} z={1} size={[.86, 1.19]} />
+      <Poster map={made.crew} z={2.3} size={[.74, 1.02]} />
     </>
   );
 }

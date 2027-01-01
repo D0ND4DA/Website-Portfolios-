@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES } from '@/data/products';
 import { useStore, type View } from '@/store/useStore';
 
-const ITEMS: { id: View; label: string }[] = [{ id: 'store', label: 'Store' }, ...['clothing', 'caps', 'bags', 'shoes'].map((id) => CATEGORIES.find((c) => c.id === id)!)];
+const ITEMS: { id: View; label: string }[] = [{ id: 'store', label: 'Store' }, ...CATEGORIES];
 
 export function BottomNav() {
   const view = useStore((s) => s.view), go = useStore((s) => s.go), detail = useStore((s) => s.detail);
@@ -26,7 +26,6 @@ export function BottomNav() {
           <motion.div id="info" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: .18 }}
             className="absolute bottom-[calc(100%+12px)] w-[min(320px,calc(100vw-32px))] rounded-[3px] bg-white px-5 py-4 text-[15px] leading-snug shadow-soft">
             Drag to look around. Pick a category to shop the wall. Click a product for details, then drag to spin it.
-            <p className="mt-3 text-[13px] text-mute">Shoe model © 2021 Shopify, <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, recoloured.</p>
           </motion.div>
         )}
       </AnimatePresence>

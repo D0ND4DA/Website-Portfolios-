@@ -5,7 +5,7 @@ export const ROOM = { halfWidth: 5, front: -4.3, back: 5, height: 3.9 };
 export const EYE: [number, number, number] = [0, 1.62, 2.9];
 /** Phones stand further back so the whole rail wall reads. */
 export const EYE_TALL_Z = 4.55;
-export const YAW_LIMIT: [number, number] = [-1.72, 1.12]; // right to the caps, left to the bags
+export const YAW_LIMIT: [number, number] = [-1.5, 1.12]; // right to the posters, left to the bags
 
 export interface Slot { x: number; y: number; z: number }
 export interface Zone {
@@ -41,13 +41,8 @@ export const ZONES: Record<Category, Zone> = {
     slots: Array.from({ length: 10 }, (_, i) => ({ x: (i - 4.5) * RAIL.step, y: RAIL.y - .55, z: RAIL.z })),
     restTurn: 1.02, heroTurn: [0, 0, 0], heroScale: 1.04, pop: 1.25, gap: 2.15, centre: [0, 1.4], follow: 1,
   },
-  shoes: {
-    position: [ROOM.halfWidth, 0, -1.9], yaw: -Math.PI / 2, columns: 3, scale: 1.45, sits: all(9, 'shelf'),
-    slots: grid(3, 3, .66, .54, 0, 1.37, .15),
-    restTurn: 0, heroTurn: [.16, -.5, .06], heroScale: 1.75, pop: 1.0, gap: 1.95, centre: [0, 1.55], follow: .3,
-  },
   caps: {
-    position: [ROOM.halfWidth, 0, 2.5], yaw: -Math.PI / 2, columns: 4, scale: 1.55, sits: all(8, 'centre'),
+    position: [ROOM.halfWidth, 0, -1.1], yaw: -Math.PI / 2, columns: 4, scale: 1.55, sits: all(8, 'centre'),
     slots: grid(4, 2, .5, .58, 0, 1.6, .22),
     restTurn: 0, heroTurn: [.12, -.42, 0], heroScale: 1.85, pop: .9, gap: 1.5, centre: [0, 1.52], follow: .3,
   },

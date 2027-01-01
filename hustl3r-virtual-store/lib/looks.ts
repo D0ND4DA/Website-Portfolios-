@@ -50,11 +50,4 @@ export const LOOKS: Record<string, Look> = {
   'pack-pink': { model: 'pack', fabric: 'canvas', colors: bag('#eebac3', '#eebac3', '#6b2f4c'), print: { art: 'mono', inks: ['#6b2f4c'] }, shine: .3 },
   'pack-white': { model: 'pack', fabric: 'canvas', colors: bag('#f0ece4', '#f0ece4', NAVY), print: { art: 'crest', inks: [NAVY, '#3f8f8a'] }, shine: .3 },
   'duffel-red': { model: 'duffel', fabric: 'canvas', colors: bag('#a81e29', '#a81e29', INK), print: { art: 'mono', inks: ['#f5f2ec'] }, shine: .3 },
-
-  // Shoes carry their colours in a painted texture: /models/{product id}.jpg
-  // `main` here is only the swatch on the product card.
-  ...Object.fromEntries(Object.entries({
-    'shoe-court-white': '#e9e6df', 'shoe-run-volt': '#c3e02a', 'shoe-high-red': '#b81f2c', 'shoe-run-blue': '#1f46a8', 'shoe-court-navy': '#1d2b49',
-    'shoe-run-pink': '#e9b3bd', 'shoe-high-black': '#1f2023', 'shoe-court-green': '#2c6a45', 'shoe-run-orange': '#e8702a',
-  }).map(([id, main]) => [id, { model: 'shoe', fabric: 'jersey', colors: { main } } as Look])),
 };

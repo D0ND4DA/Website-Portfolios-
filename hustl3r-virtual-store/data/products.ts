@@ -1,4 +1,4 @@
-export type Category = 'clothing' | 'caps' | 'bags' | 'shoes';
+export type Category = 'clothing' | 'caps' | 'bags';
 
 export interface Product {
   id: string;
@@ -17,12 +17,10 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'clothing', label: 'Clothing' },
   { id: 'caps', label: 'Caps' },
   { id: 'bags', label: 'Bags' },
-  { id: 'shoes', label: 'Shoes' },
 ];
 
 const APPAREL = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const CAP = ['S/M', 'L/XL'];
-const SHOE = ['7', '8', '9', '10', '11', '12'];
 const ONE = ['One size'];
 
 type Row = [id: string, name: string, colorway: string, price: number, size?: number];
@@ -66,17 +64,6 @@ export const PRODUCTS: Record<Category, Product[]> = {
     ['pack-white', 'Crest Backpack', 'White/Full Crest', 92],
     ['duffel-red', 'Away Game Duffel', 'Varsity Red/Black', 96, .7],
   ]),
-  shoes: line('shoes', SHOE, .46, [
-    ['shoe-court-white', 'Early Shift Runner', 'Chalk/Navy/Gum', 120],
-    ['shoe-run-volt', 'Early Shift Runner', 'Volt/Graphite', 120],
-    ['shoe-high-red', 'Early Shift Runner', 'Varsity Red/Cream', 120],
-    ['shoe-run-blue', 'Early Shift Runner', 'Royal Blue/Orange', 120],
-    ['shoe-court-navy', 'Early Shift Runner', 'Navy/Teal/Gum', 120],
-    ['shoe-run-pink', 'Early Shift Runner', 'Soft Pink/Rose', 120],
-    ['shoe-high-black', 'Early Shift Runner', 'Black/Cream', 120],
-    ['shoe-court-green', 'Early Shift Runner', 'Field Green/Cream/Gum', 120],
-    ['shoe-run-orange', 'Early Shift Runner', 'Orange/Purple', 120],
-  ]),
 };
 
 export const ALL = Object.values(PRODUCTS).flat();
@@ -105,7 +92,6 @@ const MADE: Record<string, [cloth: string, fit: string]> = {
   'Commuter Backpack': ['Coated canvas', 'Fits a 15-inch laptop'],
   'Crest Backpack': ['Coated canvas', 'Fits a 15-inch laptop'],
   'Away Game Duffel': ['Coated canvas', 'Weekend size, carry-on'],
-  'Early Shift Runner': ['Knit upper, foam sole', 'True to size'],
 };
 export const madeOf = (p: Product) => MADE[p.name];
 

@@ -78,7 +78,7 @@ function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, e
 
 export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: number) => void) {
   const loader = new GLTFLoader(), cloth: Record<string, THREE.Texture> = { rib: ribbing() }, maps: Record<string, THREE.Texture> = {};
-  const shapes: Record<string, THREE.Object3D> = {}, paints: Record<string, THREE.Texture> = {}, reliefs: Record<string, THREE.Object3D> = {};
+  const shapes: Record<string, THREE.Object3D> = {}, reliefs: Record<string, THREE.Object3D> = {};
   const shape = async (key: string, path: string) => { shapes[key] = (await loader.parseAsync(await assetBytes(path), '')).scene; };
   const jobs: (() => Promise<unknown>)[] = [() => shape('room', '/room/room.glb.gz')];
   for (const k of SHELL) jobs.push(async () => { maps[k] = await texture(`/room/${k}.jpg`, true); if (k === 'fixtures') { maps[k].repeat.setScalar(UV); maps[k].channel = 1; } });
@@ -89,11 +89,9 @@ export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: num
   }
   const used = new Set(ALL.map((p) => LOOKS[p.id]?.model).filter(Boolean) as string[]);
   for (const m of used) jobs.push(() => shape(m, `/models/${m}.glb.gz`));
-  if (used.has('shoe')) for (const k of ['nor', 'orm']) jobs.push(async () => { paints[k] = await texture(`/models/shoe-${k}.jpg`, false, UV); });
   for (const p of ALL) {
     const look = LOOKS[p.id];
     if (!look) jobs.push(async () => { reliefs[p.id] = await loadRelief(p); });
-    else if (look.model === 'shoe') jobs.push(async () => { paints[p.id] = await texture(`/models/${p.id}.jpg`, true, UV); });
   }
   let done = 0;
   await Promise.all(jobs.map((j) => j().then(() => onProgress(++done / jobs.length))));
@@ -107,9 +105,7 @@ export async function loadModels(gl: THREE.WebGLRenderer, onProgress: (done: num
     if (look) object.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.raycast = () => {};
-      o.material = look.model === 'shoe'
-        ? new THREE.MeshStandardMaterial({ map: paints[p.id], normalMap: paints.nor, roughnessMap: paints.orm, aoMap: paints.orm, envMap: env, side: THREE.DoubleSide })
-        : dress(look, o.name, cloth, env);
+      o.material = dress(look, o.name, cloth, env);
       if (o.name.startsWith('print')) o.renderOrder = 1;
     });
     const box = new THREE.Box3().setFromObject(object);
