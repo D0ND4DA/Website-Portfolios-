@@ -5,7 +5,7 @@ export const ROOM = { halfWidth: 5, front: -4.3, back: 5, height: 3.9 };
 export const EYE: [number, number, number] = [0, 1.62, 2.9];
 /** Phones stand further back so the whole rail wall reads. */
 export const EYE_TALL_Z = 4.55;
-export const YAW_LIMIT: [number, number] = [-1.2, 1.2]; // right to the hats, left to the posters
+export const YAW_LIMIT: [number, number] = [-1, 1.02]; // right to the hats, left to the posters
 
 export interface Slot { x: number; y: number; z: number }
 export interface Zone {
