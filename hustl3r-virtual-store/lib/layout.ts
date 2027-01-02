@@ -32,13 +32,13 @@ export interface Zone {
 const grid = (cols: number, rows: number, dx: number, dy: number, cx: number, cy: number, z: number): Slot[] =>
   Array.from({ length: cols * rows }, (_, i) => ({ x: cx + ((i % cols) - (cols - 1) / 2) * dx, y: cy + ((rows - 1) / 2 - Math.floor(i / cols)) * dy, z }));
 
-export const RAIL = { y: 2.06, z: .44, step: .54 };
+export const RAIL = { y: 2.06, z: .44, step: .505 };
 const all = <T,>(n: number, v: T) => Array<T>(n).fill(v);
 
 export const ZONES: Record<Category, Zone> = {
   clothing: {
-    position: [0, 0, ROOM.front], yaw: 0, columns: 14, scale: 1.12, sits: all(14, 'centre'),
-    slots: Array.from({ length: 14 }, (_, i) => ({ x: (i - 6.5) * RAIL.step, y: RAIL.y - .55, z: RAIL.z })),
+    position: [0, 0, ROOM.front], yaw: 0, columns: 15, scale: 1.12, sits: all(15, 'centre'),
+    slots: Array.from({ length: 15 }, (_, i) => ({ x: (i - 7) * RAIL.step, y: RAIL.y - .55, z: RAIL.z })),
     restTurn: 1.0, heroTurn: [0, 0, 0], heroScale: 1.04, pop: 1.25, gap: 2.15, centre: [0, 1.4], follow: 1,
   },
   caps: {

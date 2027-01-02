@@ -22,6 +22,7 @@ export const CATEGORIES: { id: Category; label: string }[] = [
 const APPAREL = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const CAP = ['S/M', 'L/XL'];
 const ONE = ['One size'];
+const TEE = .89; // tees are cut slimmer than the sweats
 
 type Row = [id: string, name: string, colorway: string, price: number, size?: number];
 const line = (category: Category, sizes: string[], size: number, rows: Row[]): Product[] =>
@@ -32,20 +33,21 @@ const line = (category: Category, sizes: string[], size: number, rows: Row[]): P
 // Order matters: it is the order on each wall, left to right and top to bottom.
 export const PRODUCTS: Record<Category, Product[]> = {
   clothing: line('clothing', APPAREL, 1.02, [
-    ['paper-cream', 'Chasing Paper Tee', 'Cream/Forest/Gold', 35],
+    ['paper-cream', 'Chasing Paper Tee', 'Cream/Forest/Gold', 35, TEE],
     ['crew-slate', 'Crest Crewneck', 'Slate Navy/Cream/Teal', 68],
-    ['paper-brown', 'Chasing Paper Tee', 'Brown/Burnt Orange', 35],
-    ['rose-purple', 'Rose Tee', 'Purple/Sunset', 35],
-    ['lemonade', 'Lemonade Tee', 'Black/Lemon', 35],
-    ['paper-sky', 'Chasing Paper Tee', 'Sky Blue/White', 35],
+    ['paper-brown', 'Chasing Paper Tee', 'Brown/Burnt Orange', 35, TEE],
+    ['rose-purple', 'Rose Tee', 'Purple/Sunset', 35, TEE],
+    ['lemonade', 'Lemonade Tee', 'Black/Lemon', 35, TEE],
+    ['rose-orange', 'Rose Tee', 'Orange/Red/Green', 35, TEE],
+    ['paper-sky', 'Chasing Paper Tee', 'Sky Blue/White', 35, TEE],
     ['varsity-crew', 'Gold Varsity Crewneck', 'Black/Gold/Red', 68],
     ['varsity-jogger', 'Gold Varsity Joggers', 'Black/Gold/Red', 58],
-    ['creamsicle', 'Orange Creamsicle Float Tee', 'Sand/Orange', 35],
-    ['rose-royal', 'Rose Tee', 'Royal Blue/Gold', 35],
-    ['watermelon', 'Watermelon Tee', 'Green/White/Red', 35],
-    ['paper-black', 'Chasing Paper Tee', 'Black/Grey/Gold', 35],
-    ['rose-periwinkle', 'Rose Tee', 'Periwinkle/Sunset', 35],
-    ['sea-to-sea', 'Sea to Sea Tee', 'Black/Green', 35],
+    ['creamsicle', 'Orange Creamsicle Float Tee', 'Sand/Orange', 35, TEE],
+    ['rose-royal', 'Rose Tee', 'Royal Blue/Gold', 35, TEE],
+    ['watermelon', 'Watermelon Tee', 'Green/White/Red', 35, TEE],
+    ['paper-black', 'Chasing Paper Tee', 'Black/Grey/Gold', 35, TEE],
+    ['rose-periwinkle', 'Rose Tee', 'Periwinkle/Sunset', 35, TEE],
+    ['sea-to-sea', 'Sea to Sea Tee', 'Black/Green', 35, TEE],
   ]),
   caps: line('caps', CAP, .36, [
     ['cap-blue', 'Monogram Cap', 'Royal Blue/White', 32],
@@ -76,12 +78,12 @@ export const money = (n: number) => n.toLocaleString('en-US', { style: 'currency
 
 /** Cloth and fit, by product name. Placeholder copy: replace it with the real spec before selling. */
 const MADE: Record<string, [cloth: string, fit: string]> = {
-  'Chasing Paper Tee': ['Cotton jersey', 'Boxy, dropped shoulder'],
-  'Lemonade Tee': ['Cotton jersey', 'Boxy, dropped shoulder'],
-  'Orange Creamsicle Float Tee': ['Cotton jersey', 'Boxy, dropped shoulder'],
-  'Watermelon Tee': ['Cotton jersey', 'Boxy, dropped shoulder'],
-  'Rose Tee': ['Cotton jersey, back print', 'Boxy, dropped shoulder'],
-  'Sea to Sea Tee': ['Cotton jersey', 'Boxy, dropped shoulder'],
+  'Chasing Paper Tee': ['Cotton jersey', 'Regular, set-in sleeve'],
+  'Lemonade Tee': ['Cotton jersey', 'Regular, set-in sleeve'],
+  'Orange Creamsicle Float Tee': ['Cotton jersey', 'Regular, set-in sleeve'],
+  'Watermelon Tee': ['Cotton jersey', 'Regular, set-in sleeve'],
+  'Rose Tee': ['Cotton jersey, back print', 'Regular, set-in sleeve'],
+  'Sea to Sea Tee': ['Cotton jersey', 'Regular, set-in sleeve'],
   'Crest Crewneck': ['Brushed-back cotton fleece', 'Relaxed through the body'],
   'Gold Varsity Crewneck': ['Brushed-back cotton fleece', 'Relaxed through the body'],
   'Gold Varsity Joggers': ['Brushed-back cotton fleece', 'Relaxed, ribbed cuff'],

@@ -21,7 +21,7 @@ export function tailor(m: THREE.MeshPhysicalMaterial, model: string, maps: Cloth
       const f = a.map((n) => n.toFixed(5));
       return `{ vec2 q = vec2(dot(vec3(vAoMapUv, 1.), vec3(${f[0]}, ${f[1]}, ${f[2]})), dot(vec3(vAoMapUv, 1.), vec3(${f[3]}, ${f[4]}, ${f[5]})));
         vec4 ink = texture2D(art${i}, q); vec2 e = step(vec2(0.), q) * step(q, vec2(1.));
-        float a = ink.a * e.x * e.y; a *= mix(.92, 1., smoothstep(.7, 1.05, knit));
+        float a = ink.a * e.x * e.y; a *= mix(.985, 1., smoothstep(.7, 1.05, knit));
         diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb * mix(1., knit, .75), a); inked = max(inked, a); }`;
     })).join('\n');
     s.fragmentShader = s.fragmentShader

@@ -32,6 +32,7 @@ export const LOOKS: Record<string, Look> = {
   'paper-brown': tee('#3a281c', { tall: 'cp-orange' }),
   'rose-purple': tee('#1f1256', { back: 'rose-sunset' }, { face: 'back' }),
   lemonade: tee('#17181c', { wide: 'cp-lemon' }),
+  'rose-orange': tee('#fa620c', { rose: 'rose-garden', garden: 'badge-garden' }, { face: 'back', both: true }),
   'paper-sky': tee('#86b3e0', { tall: 'cp-blue' }),
   'varsity-crew': { model: 'varsity', fabric: 'sweat', colors: knit('#17181c', '#141519'), prints: { chest: 'v-chest', sleeve: 'v-sleeve' } },
   'varsity-jogger': { model: 'jogger', fabric: 'sweat', colors: { main: '#17181c', rib: '#141519', neckseam: '#0f0f10', cord: '#1d1e22', metal: '#2b2b2d' }, prints: { leg: 'v-leg', gold: 'v-gold' }, clips: true },

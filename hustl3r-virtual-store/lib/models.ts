@@ -63,6 +63,13 @@ function dress(look: Look, part: string, cloth: Record<string, THREE.Texture>, p
     if (!own) { map.colorSpace = THREE.SRGBColorSpace; map.repeat.setScalar(UV); }
     return new THREE.MeshStandardMaterial({ ...base, map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .62, envMapIntensity: .8 });
   }
+  if (part === 'label') {
+    const map = paint(512, 256, (g) => {
+      g.fillStyle = '#121214'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#eeece6'; g.textAlign = 'center';
+      g.font = '900 92px Archivo, sans-serif'; g.fillText('HUSTL3R', 256, 138); g.font = '600 40px Archivo, sans-serif'; g.fillText('University', 256, 196);
+    });
+    map.colorSpace = THREE.SRGBColorSpace; map.repeat.setScalar(UV); return new THREE.MeshStandardMaterial({ ...base, map, roughness: .7 });
+  }
   if (part === 'metal' || part === 'teeth' || part === 'snap') return new THREE.MeshStandardMaterial({ ...base, color, metalness: part === 'snap' ? 0 : .85, roughness: .32 });
   if (part === 'hole') return new THREE.MeshStandardMaterial({ ...base, color, roughness: 1, envMapIntensity: .2 });
   const shine = look.shine ?? 0, weave = TRIM.has(part) ? 'canvas' : look.fabric, rib = part === 'rib' || part === 'collar';
