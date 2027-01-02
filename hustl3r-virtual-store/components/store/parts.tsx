@@ -5,10 +5,10 @@ import { softBox } from '@/lib/signs';
 let soft: THREE.Texture | undefined;
 export const softShadow = () => (soft ??= softBox());
 
-/** A print behind glass, in one of the black frames on the right-hand wall. */
+/** A print behind glass, in one of the black frames on the left-hand wall. */
 export function Poster({ map, z, size }: { map: THREE.Texture; z: number; size: [number, number] }) {
   return (
-    <mesh position={[ROOM.halfWidth - .0372, 1.72, z]} rotation-y={-Math.PI / 2}>
+    <mesh position={[-ROOM.halfWidth + .0372, 1.72, z]} rotation-y={Math.PI / 2}>
       <planeGeometry args={size} />
       <meshBasicMaterial map={map} color="#ece8e0" />
     </mesh>

@@ -24,17 +24,16 @@ Models and the room are stored gzipped (`.glb.gz`) and unpacked in the browser. 
 ## Credits
 
 - **Fabric, oak, plaster and concrete textures:** [Poly Haven](https://polyhaven.com), CC0.
-- Garments, caps, bags and the room were made for this project.
+- Garments, hats and the room were made for this project.
 
 ## Assumptions
 
 - The brief described a Nike store. This is built as HUSTL3R University instead: no Nike marks, product names or slogans. Colors and order follow the brief.
 - The clothing follows photos of the real garments. The Chasing Paper print was redrawn as vectors; the Rose and Sea to Sea prints were cut out of the photos, so swap in the original files when available.
 - The tee shape is measured from the brand's 360 product sheet of the orange Rose Tee, and every tee uses it.
-- The photos do not show the front of the purple and periwinkle Rose Tees, so those fronts are plain.
-- Tees are $35, as set by the owner. Caps and bags are placeholders, and so are the other prices and most product names.
+- Tees are $35, and crewnecks and joggers $40, as set by the owner. The fitted hats' designs and prices are placeholders, and so are most product names.
 - Cloth and fit descriptions are placeholders too.
-- Clothing uses XS to XXL. Caps and bags use sizes that suit them.
+- Clothing uses XS to XXL. Hats use fitted sizes, 7 to 8.
 - Checkout is a demo: it takes no payment and places no order. The cart is saved in the browser.
 - The header and wall logo use the brand's own lettering in place of a bold italic condensed wordmark.
 - With "reduce motion" switched on, the camera cuts between views instead of gliding.

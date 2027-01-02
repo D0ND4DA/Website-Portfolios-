@@ -44,7 +44,7 @@ function inflate(img: CanvasImageSource, depth: number) {
   return geo;
 }
 
-const DEPTH = { clothing: .2, caps: .3, bags: .22 };
+const DEPTH = { clothing: .2, caps: .3 };
 
 /** A product shown from its picture: used for anything that has no 3D model yet. */
 export async function loadRelief(p: Product): Promise<THREE.Object3D> {

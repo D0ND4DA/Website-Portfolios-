@@ -58,7 +58,7 @@ function Details({ product }: { product: Product }) {
 
       <motion.div animate={shake} role="group" aria-label="Select size" className="mt-3 sm:mt-5">
         <p className={`text-[15px] font-semibold ${ask && !size ? 'text-[#b3261e]' : ''}`} role="status">{ask && !size ? 'Select a size first' : 'Select size'}</p>
-        <div className="mt-2 grid auto-cols-fr grid-flow-col">
+        <div className={`mt-2 grid ${product.sizes.length > 6 ? 'grid-cols-4 gap-y-2' : 'auto-cols-fr grid-flow-col'}`}>
           {product.sizes.map((s) => (
             <motion.button key={s} type="button" whileTap={{ scale: .92 }} aria-pressed={size === s} onClick={() => { setSize(s); setAdded(false); }}
               className={`relative -ml-px h-12 border text-[15px] font-semibold transition-colors first:ml-0 first:rounded-l-[3px] last:rounded-r-[3px] ${size === s ? 'z-10 border-ink bg-ink text-white' : 'border-[#bdb9b1] bg-white hover:z-10 hover:border-ink'}`}>{s}</motion.button>

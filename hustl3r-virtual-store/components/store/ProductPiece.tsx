@@ -17,7 +17,7 @@ export function ProductPiece({ product, index, children }: { product: Product; i
 
   const { model, inner, rest, size, sits } = useMemo(() => {
     const m = getModel(product), s = m.size.clone().multiplyScalar(zone.scale), how = zone.sits[index];
-    const y = how === 'shelf' ? slot.y + s.y / 2 : how === 'hook' ? slot.y - s.y / 2 + .006 : slot.y;
+    const y = how === 'shelf' ? slot.y + s.y / 2 : slot.y;
     const inner: [number, number, number] = [-m.centre.x, onRail && LOOKS[product.id] ? (RAIL.y - slot.y - .155) / zone.scale : -m.centre.y, -m.centre.z]; // garments are placed by the neck, so they meet the hanger
     return { model: m, inner, size: s, sits: how, rest: new THREE.Vector3(slot.x, y, slot.z) };
   }, [product, zone, slot, index, onRail]);
@@ -49,9 +49,8 @@ export function ProductPiece({ product, index, children }: { product: Product; i
 
     // the shadow on the wall spreads and softens as the piece comes off it
     const s = cast.current!, across = onRail ? Math.abs(Math.cos(g.rotation.y)) * size.x * .82 + Math.abs(Math.sin(g.rotation.y)) * size.z : size.x;
-    const hung = sits === 'hook' ? .28 * size.y : 0; // only the bag itself throws a shadow, not the air inside its strap
-    s.position.set(g.position.x + .03 + .12 * k, g.position.y - hung - .05 - .2 * soft, .038 + index * .0003);
-    s.scale.set(across * 1.3 * (1 + .35 * soft), size.y * (hung ? .5 : 1.18) * (1 + .3 * soft), 1);
+    s.position.set(g.position.x + .03 + .12 * k, g.position.y - .05 - .2 * soft, .038 + index * .0003);
+    s.scale.set(across * 1.3 * (1 + .35 * soft), size.y * 1.18 * (1 + .3 * soft), 1);
     (s.material as THREE.MeshBasicMaterial).opacity = (onRail ? .17 : .3) - .08 * soft;
     if (contact.current) (contact.current.material as THREE.MeshBasicMaterial).opacity = .62 * (1 - Math.min(1, soft * 3));
   });

@@ -8,7 +8,6 @@ import { EYE } from '@/lib/layout';
 import { loadModels } from '@/lib/models';
 import { live } from '@/lib/motion';
 import { useStore } from '@/store/useStore';
-import { BagWall } from './BagWall';
 import { CameraRig } from './CameraRig';
 import { CapWall } from './CapWall';
 import { ClothingWall } from './ClothingWall';
@@ -44,7 +43,6 @@ export function StoreCanvas() {
         <pointLight position={[2.4, 3.2, 3.6]} intensity={.45} decay={0} color="#eef2ff" />
         <StoreRoom />
         <ClothingWall />
-        <BagWall />
         <CapWall />
       </Loaded>
     </Canvas>

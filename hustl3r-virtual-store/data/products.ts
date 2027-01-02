@@ -1,4 +1,4 @@
-export type Category = 'clothing' | 'caps' | 'bags';
+export type Category = 'clothing' | 'caps';
 
 export interface Product {
   id: string;
@@ -15,13 +15,11 @@ export interface Product {
 
 export const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'clothing', label: 'Clothing' },
-  { id: 'caps', label: 'Caps' },
-  { id: 'bags', label: 'Bags' },
+  { id: 'caps', label: 'Hats' },
 ];
 
 const APPAREL = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-const CAP = ['S/M', 'L/XL'];
-const ONE = ['One size'];
+const FITTED = ['7', '7⅛', '7¼', '7⅜', '7½', '7⅝', '7¾', '8'];
 const TEE = .89; // tees are cut slimmer than the sweats
 
 type Row = [id: string, name: string, colorway: string, price: number, size?: number];
@@ -34,14 +32,14 @@ const line = (category: Category, sizes: string[], size: number, rows: Row[]): P
 export const PRODUCTS: Record<Category, Product[]> = {
   clothing: line('clothing', APPAREL, 1.02, [
     ['paper-cream', 'Chasing Paper Tee', 'Cream/Forest/Gold', 35, TEE],
-    ['crew-slate', 'Crest Crewneck', 'Slate Navy/Cream/Teal', 68],
+    ['crew-slate', 'Crest Crewneck', 'Slate Navy/Cream/Teal', 40],
     ['paper-brown', 'Chasing Paper Tee', 'Brown/Burnt Orange', 35, TEE],
     ['rose-purple', 'Rose Tee', 'Purple/Sunset', 35, TEE],
     ['lemonade', 'Lemonade Tee', 'Black/Lemon', 35, TEE],
     ['rose-orange', 'Rose Tee', 'Orange/Red/Green', 35, TEE],
     ['paper-sky', 'Chasing Paper Tee', 'Sky Blue/White', 35, TEE],
-    ['varsity-crew', 'Gold Varsity Crewneck', 'Black/Gold/Red', 68],
-    ['varsity-jogger', 'Gold Varsity Joggers', 'Black/Gold/Red', 58],
+    ['varsity-crew', 'Gold Varsity Crewneck', 'Black/Gold/Red', 40],
+    ['varsity-jogger', 'Gold Varsity Joggers', 'Black/Gold/Red', 40],
     ['creamsicle', 'Orange Creamsicle Float Tee', 'Sand/Orange', 35, TEE],
     ['rose-royal', 'Rose Tee', 'Royal Blue/Gold', 35, TEE],
     ['watermelon', 'Watermelon Tee', 'Green/White/Red', 35, TEE],
@@ -49,26 +47,15 @@ export const PRODUCTS: Record<Category, Product[]> = {
     ['rose-periwinkle', 'Rose Tee', 'Periwinkle/Sunset', 35, TEE],
     ['sea-to-sea', 'Sea to Sea Tee', 'Black/Green', 35, TEE],
   ]),
-  caps: line('caps', CAP, .36, [
-    ['cap-blue', 'Monogram Cap', 'Royal Blue/White', 32],
-    ['cap-red', 'Monogram Cap', 'Varsity Red/White', 32],
-    ['cap-purple', 'Monogram Cap', 'Court Purple/Lilac', 32],
-    ['cap-white-crest', 'Crest Cap', 'White/Full Crest', 36],
-    ['cap-white', 'Commencement Cap', 'White/Black', 34],
-    ['cap-green', 'Groundskeeper Cap', 'Field Green/Cream', 34],
-    ['cap-orange', 'Homecoming Two-Tone Cap', 'Orange/Purple', 38],
-    ['cap-black', 'Night Class Cap', 'Black/Teal', 34],
-  ]),
-  bags: line('bags', ONE, .6, [
-    ['cross-teal', 'Hall Pass Crossbody', 'Teal/Navy', 38, .5],
-    ['cross-black', 'Hall Pass Crossbody', 'Black/White', 38, .5],
-    ['cross-orange', 'Hall Pass Crossbody', 'Orange/White', 38, .5],
-    ['pack-volt', 'Commuter Backpack', 'Volt/Graphite', 84],
-    ['pack-blue', 'Commuter Backpack', 'Campus Blue/Navy', 84],
-    ['pack-coral', 'Commuter Backpack', 'Coral/Brick', 84],
-    ['pack-pink', 'Commuter Backpack', 'Soft Pink/Plum', 84],
-    ['pack-white', 'Crest Backpack', 'White/Full Crest', 92],
-    ['duffel-red', 'Away Game Duffel', 'Varsity Red/Black', 96, .7],
+  caps: line('caps', FITTED, .36, [
+    ['cap-blue', 'Monogram Fitted', 'Royal Blue/White', 32],
+    ['cap-red', 'Monogram Fitted', 'Varsity Red/White', 32],
+    ['cap-purple', 'Monogram Fitted', 'Court Purple/Lilac', 32],
+    ['cap-white-crest', 'Crest Fitted', 'White/Full Crest', 36],
+    ['cap-white', 'Commencement Fitted', 'White/Black', 34],
+    ['cap-green', 'Groundskeeper Fitted', 'Field Green/Cream', 34],
+    ['cap-orange', 'Homecoming Two-Tone Fitted', 'Orange/Purple', 38],
+    ['cap-black', 'Night Class Fitted', 'Black/Teal', 34],
   ]),
 };
 
@@ -87,16 +74,12 @@ const MADE: Record<string, [cloth: string, fit: string]> = {
   'Crest Crewneck': ['Brushed-back cotton fleece', 'Relaxed through the body'],
   'Gold Varsity Crewneck': ['Brushed-back cotton fleece', 'Relaxed through the body'],
   'Gold Varsity Joggers': ['Brushed-back cotton fleece', 'Relaxed, ribbed cuff'],
-  'Monogram Cap': ['Cotton twill', 'Six panels, adjustable strap'],
-  'Crest Cap': ['Cotton twill', 'Six panels, adjustable strap'],
-  'Commencement Cap': ['Cotton twill, contrast brim', 'Six panels, adjustable strap'],
-  'Groundskeeper Cap': ['Cotton corduroy', 'Six panels, adjustable strap'],
-  'Homecoming Two-Tone Cap': ['Cotton twill, contrast brim', 'Six panels, adjustable strap'],
-  'Night Class Cap': ['Cotton twill', 'Six panels, adjustable strap'],
-  'Hall Pass Crossbody': ['Coated canvas', 'Phone, keys, wallet'],
-  'Commuter Backpack': ['Coated canvas', 'Fits a 15-inch laptop'],
-  'Crest Backpack': ['Coated canvas', 'Fits a 15-inch laptop'],
-  'Away Game Duffel': ['Coated canvas', 'Weekend size, carry-on'],
+  'Monogram Fitted': ['Cotton twill', 'Fitted, closed back, six panels'],
+  'Crest Fitted': ['Cotton twill', 'Fitted, closed back, six panels'],
+  'Commencement Fitted': ['Cotton twill, contrast brim', 'Fitted, closed back, six panels'],
+  'Groundskeeper Fitted': ['Cotton corduroy', 'Fitted, closed back, six panels'],
+  'Homecoming Two-Tone Fitted': ['Cotton twill, contrast brim', 'Fitted, closed back, six panels'],
+  'Night Class Fitted': ['Cotton twill', 'Fitted, closed back, six panels'],
 };
 export const madeOf = (p: Product) => MADE[p.name];
 

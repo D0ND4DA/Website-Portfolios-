@@ -5,7 +5,7 @@ export const ROOM = { halfWidth: 5, front: -4.3, back: 5, height: 3.9 };
 export const EYE: [number, number, number] = [0, 1.62, 2.9];
 /** Phones stand further back so the whole rail wall reads. */
 export const EYE_TALL_Z = 4.55;
-export const YAW_LIMIT: [number, number] = [-1.5, 1.12]; // right to the posters, left to the bags
+export const YAW_LIMIT: [number, number] = [-1.2, 1.2]; // right to the hats, left to the posters
 
 export interface Slot { x: number; y: number; z: number }
 export interface Zone {
@@ -14,9 +14,9 @@ export interface Zone {
   yaw: number;
   slots: Slot[];
   columns: number;
-  /** Display scale, and how a piece sits at its slot: on a shelf, hanging from a hook, or centred. */
+  /** Display scale, and how a piece sits at its slot: standing on a shelf, or centred. */
   scale: number;
-  sits: ('shelf' | 'hook' | 'centre')[];
+  sits: ('shelf' | 'centre')[];
   /** Resting pose: clothes hang edge-on, everything else faces out. */
   restTurn: number;
   heroTurn: [number, number, number];
@@ -45,11 +45,6 @@ export const ZONES: Record<Category, Zone> = {
     position: [ROOM.halfWidth, 0, -1.1], yaw: -Math.PI / 2, columns: 4, scale: 1.55, sits: all(8, 'centre'),
     slots: grid(4, 2, .5, .58, 0, 1.6, .22),
     restTurn: 0, heroTurn: [.12, -.42, 0], heroScale: 1.85, pop: .9, gap: 1.5, centre: [0, 1.52], follow: .3,
-  },
-  bags: {
-    position: [-ROOM.halfWidth, 0, -.9], yaw: Math.PI / 2, columns: 3, scale: 1.25, sits: [...all<'hook'>(3, 'hook'), ...all<'shelf'>(6, 'shelf')],
-    slots: [...grid(3, 1, 1, 1, 0, 2.66, .075), ...grid(3, 2, 1.02, .78, 0, .79, .25)],
-    restTurn: 0, heroTurn: [.05, -.42, 0], heroScale: 1.42, pop: 1.1, gap: 2.6, centre: [0, 1.5], follow: .3,
   },
 };
 
