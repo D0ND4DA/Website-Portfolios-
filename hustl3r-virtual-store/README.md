@@ -32,6 +32,7 @@ Models and the room are stored gzipped (`.glb.gz`) and unpacked in the browser. 
 - The clothing follows photos of the real garments. The Chasing Paper print was redrawn as vectors; the Rose and Sea to Sea prints were cut out of the photos, so swap in the original files when available.
 - The tee shape is measured from the brand's 360 product sheet of the orange Rose Tee, and every tee uses it.
 - Both crewnecks are measured from the brand's 360 product sheet of the Gold Varsity Crewneck. Its lettering and crest were redrawn as vectors from that sheet.
+- The joggers are measured from their own 360 sheet. Its left-side view misspells the leg print as "HUSTL3H"; the store uses the correct spelling.
 - Tees are $35, and crewnecks and joggers $40, as set by the owner. The fitted hats' designs and prices are placeholders, and so are most product names.
 - Cloth and fit descriptions are placeholders too.
 - Clothing uses XS to XXL. Hats use fitted sizes, 7 to 8.

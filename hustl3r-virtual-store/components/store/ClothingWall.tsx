@@ -28,7 +28,7 @@ export function ClothingWall() {
       {PRODUCTS.clothing.map((p, i) => (
         <ProductPiece key={p.id} product={p} index={i}>
           <group position={[0, RAIL.y - zone.slots[i].y - .1715, 0]}>{LOOKS[p.id]?.clips
-            ? <><mesh geometry={h.bar} material={h.wood} />{[-.105, .105].map((x) => <mesh key={x} geometry={h.clip} material={h.steel} position={[x, .03, .066]} />)}</>
+            ? <><mesh geometry={h.bar} material={h.wood} />{[-.105, .105].map((x) => <mesh key={x} geometry={h.clip} material={h.steel} position={[x, .008, .088]} />)}</>
             : <mesh geometry={h.arm} material={h.wood} />}<mesh geometry={h.hook} material={h.steel} /></group>
         </ProductPiece>
       ))}
